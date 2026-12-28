@@ -30,8 +30,8 @@ ol button:active canvas { transform: scale(.97); }
 
 #journeys { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px 20px; }
 @media (min-width: 760px) { #journeys { grid-template-columns: repeat(4, 1fr); gap: 32px; } }
-#journeys button { border-radius: 16px; }
-#journeys canvas { aspect-ratio: 1; border-radius: 16px; margin-bottom: 12px; }
+#journeys button { border-radius: 8px; }
+#journeys canvas { aspect-ratio: 1; margin-bottom: 12px; }
 #journeys strong { display: block; font-size: 19px; font-weight: 600; line-height: 1.25; }
 #journeys span, #mapCount { color: var(--soft); font-variant-numeric: tabular-nums; }
 
@@ -48,6 +48,10 @@ ol button:active canvas { transform: scale(.97); }
 /* game */
 #game { position: fixed; inset: 0; overflow: hidden; background: var(--bg); }
 #board { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; user-select: none; -webkit-user-select: none; }
+#pad { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#tick { position: absolute; top: 0; left: 0; pointer-events: none; }
+#pad input, #tick input { position: absolute; top: 0; left: 0; margin: 0; opacity: 0; pointer-events: none; }
+#board:focus-visible { outline: none; }
 .bar, .foot { position: absolute; left: 0; right: 0; display: flex; align-items: center; transition: opacity .5s; pointer-events: none; }
 .bar > button, .foot > button { pointer-events: auto; }
 .bar { top: env(safe-area-inset-top); height: 68px; padding: 0 12px; justify-content: space-between; }

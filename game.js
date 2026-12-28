@@ -18,27 +18,53 @@ navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clear 
 let soundOn = store.get('sound', true);
 
 /* ---------- sound: soft plucks, climbing as more tiles land ---------- */
-let audio;
+let audio, out;
 const SCALE = [0, 2, 4, 7, 9];
-const note = step => 220 * 2 ** ((SCALE[step % 5] + 12 * Math.floor(step / 5)) / 12);
-function pluck(freq, { vol = 0.12, len = 0.5, delay = 0 } = {}) {
+const note = step => 294 * 2 ** ((SCALE[step % 5] + 12 * Math.floor(step / 5)) / 12);
+/* "playback" makes iPhones play sound even with the silent switch on */
+const session = type => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {} };
+function wakeAudio() {
   if (!soundOn) return;
   try {
-    audio ||= new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === 'suspended') audio.resume();
+    if (!audio || audio.state === 'closed') {
+      session('playback');
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      out = audio.createDynamicsCompressor(); // keeps the louder mix from distorting
+      const gain = audio.createGain(); gain.gain.value = 2.4;
+      gain.connect(out).connect(audio.destination); out = gain;
+    }
+    if (audio.state !== 'running') audio.resume()?.catch?.(() => {}); // also after a call or app switch
+  } catch {}
+}
+/* phones only allow sound to start from a finished tap */
+for (const e of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(e, wakeAudio, { capture: true, passive: true });
+
+function pluck(freq, { vol = 0.12, len = 0.5, delay = 0 } = {}) {
+  if (!soundOn) return;
+  wakeAudio();
+  try {
     const t = audio.currentTime + delay, g = audio.createGain();
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(vol, t + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    g.connect(audio.destination);
-    [[1, 1], [2, 0.22]].forEach(([mul, amt]) => {
+    g.connect(out);
+    [[1, 1], [2, 0.3]].forEach(([mul, amt]) => {
       const o = audio.createOscillator(), a = audio.createGain();
       o.frequency.value = freq * mul; a.gain.value = amt;
       o.connect(a).connect(g); o.start(t); o.stop(t + len);
     });
   } catch {}
 }
-const buzz = ms => { try { navigator.vibrate?.(ms); } catch {} };
+
+/* ---------- haptics ----------
+   Android: the vibration API. iPhone has none for websites, but its native on/off switch ticks when toggled.
+   The board sits under a label for a hidden switch (#pad), so a real tap ticks on every iPhone with iOS 17.4+.
+   Drags can only toggle a switch from code, which works up to iOS 26.4. */
+const canVibrate = 'vibrate' in navigator;
+function buzz(pattern, tapped = false) {
+  if (canVibrate) { try { navigator.vibrate(pattern); } catch {} }
+  else if (!tapped) $('tick').click();
+}
 
 /* ---------- gradient images ---------- */
 /* The finished gradient, S pixels per tile. */
@@ -129,7 +155,7 @@ function layout() {
 addEventListener('resize', () => { if (G) { layout(); wake(); } });
 
 /* ---------- moves ---------- */
-function swap(a, b) {
+function swap(a, b, tapped = false) {
   if (a === b) return;
   const before = G.at[a] === a || G.at[b] === b;
   [G.at[a], G.at[b]] = [G.at[b], G.at[a]];
@@ -140,8 +166,8 @@ function swap(a, b) {
     hit = true; G.rings.push({ s, t: performance.now() + 130 });
   }
   const right = countRight(), n = G.at.length;
-  if (hit) { pluck(note(3 + Math.round(12 * right / n)), { vol: 0.13, len: 0.8, delay: 0.08 }); buzz(12); }
-  else pluck(note(1), { vol: 0.07, len: 0.25 });
+  if (hit) { pluck(note(3 + Math.round(12 * right / n)), { vol: 0.13, len: 0.8, delay: 0.08 }); buzz(right === n ? [25, 70, 25, 70, 45] : 28, tapped); }
+  else { pluck(note(1), { vol: 0.1, len: 0.3 }); buzz(14, tapped); }
   if (right === n) win(); else { save(); if (hit && !before) $('live').textContent = `${right} of ${n} in place`; }
   wake();
 }
@@ -154,7 +180,6 @@ function win() {
   $('game').classList.add('won');
   $('live').textContent = `Solved. ${G.level.name}.`;
   [0, 2, 4, 5, 7, 9, 10].forEach((s, i) => pluck(note(s + 2), { vol: 0.09, len: 2.4, delay: 0.45 + i * 0.13 }));
-  buzz([12, 60, 20]);
 }
 
 function hint() {
@@ -167,6 +192,8 @@ function hint() {
 }
 
 /* ---------- input ---------- */
+const pad = $('pad');
+pad.addEventListener('click', e => { if (e.target !== pad) return; if (!G || slotAt(e.clientX, e.clientY) === null) e.preventDefault(); }); // no tick outside the tiles
 const slotAt = (px, py) => {
   const c = Math.floor((px - view.x) / view.cell), r = Math.floor((py - view.y) / view.cell);
   return c < 0 || r < 0 || c >= G.level.cols || r >= G.level.rows ? null : slotOf(r, c);
@@ -176,29 +203,29 @@ const canPlay = () => G && G.dealt && !G.wonAt;
 function press(s) { // tap or keyboard: pick one tile, then another
   if (s === null) { G.picked = null; return; }
   if (G.fixed.has(s)) { G.shake = { s, t: performance.now() }; return; }
-  if (G.picked === null) { G.picked = s; pluck(note(5), { vol: 0.05, len: 0.18 }); }
-  else { const a = G.picked; G.picked = null; swap(a, s); }
+  if (G.picked === null) { G.picked = s; pluck(note(5), { vol: 0.08, len: 0.2 }); buzz(10, true); }
+  else { const a = G.picked; G.picked = null; swap(a, s, true); }
 }
 
-canvas.addEventListener('pointerdown', e => {
+pad.addEventListener('pointerdown', e => {
   if (!canPlay() || G.drag || !e.isPrimary || e.button > 0) return;
   G.cursor = null;
   const s = slotAt(e.clientX, e.clientY);
   if (s === null || G.fixed.has(s)) { press(s); return wake(); }
-  canvas.setPointerCapture(e.pointerId);
+  pad.setPointerCapture(e.pointerId);
   const t = G.tiles[G.at[s]];
   G.drag = { s, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false,
              gx: (e.clientX - view.x) / view.cell - t.x, gy: (e.clientY - view.y) / view.cell - t.y };
   wake();
 });
-canvas.addEventListener('pointermove', e => {
+pad.addEventListener('pointermove', e => {
   const d = G?.drag;
-  if (!d) { if (canPlay() && e.pointerType === 'mouse') { const s = slotAt(e.clientX, e.clientY); canvas.style.cursor = s !== null && !G.fixed.has(s) ? 'grab' : ''; } return; }
+  if (!d) { if (canPlay() && e.pointerType === 'mouse') { const s = slotAt(e.clientX, e.clientY); pad.style.cursor = s !== null && !G.fixed.has(s) ? 'grab' : ''; } return; }
   if (e.pointerId !== d.id) return;
   d.x = e.clientX; d.y = e.clientY;
   if (!d.moved && Math.hypot(d.x - d.x0, d.y - d.y0) > 7) {
-    d.moved = true; G.picked = null; canvas.style.cursor = 'grabbing';
-    pluck(note(5), { vol: 0.05, len: 0.18 });
+    d.moved = true; G.picked = null; pad.style.cursor = 'grabbing';
+    pluck(note(5), { vol: 0.08, len: 0.2 }); buzz(10);
   }
   if (d.moved) { const s = slotAt(d.x, d.y); G.over = s !== null && s !== d.s && !G.fixed.has(s) ? s : null; }
   wake();
@@ -207,15 +234,15 @@ function release(e, cancelled) {
   const d = G?.drag;
   if (!d || e.pointerId !== d.id) return;
   const over = G.over;
-  G.drag = G.over = null; canvas.style.cursor = '';
+  G.drag = G.over = null; pad.style.cursor = '';
   if (!cancelled) {
     if (!d.moved) press(d.s);
     else if (over !== null) swap(d.s, over);
   }
   wake();
 }
-canvas.addEventListener('pointerup', e => release(e, false));
-canvas.addEventListener('pointercancel', e => release(e, true));
+pad.addEventListener('pointerup', e => release(e, false));
+pad.addEventListener('pointercancel', e => release(e, true));
 
 canvas.addEventListener('keydown', e => {
   if (!canPlay()) return;
@@ -398,16 +425,37 @@ function thumb(cv, level) {
   });
 }
 
-/* a journey's cover is one gradient in 25 tiles: each solved puzzle grows its tile until the picture is whole */
+/* a journey's cover is one gradient in 25 tiles. Neighbouring solved tiles join into a single block:
+   every tile keeps its size and place, only the gap between them fills in. */
 const COVERS = ['Late Peach', 'Sherbet', 'Hibiscus', 'Northern Sky'];
 function cover(cv, ji) {
-  const W = (cv.width = cv.height = 500), x = cv.getContext('2d'), c = W / 5;
-  const { full } = small(LEVELS.find(l => l.name === COVERS[ji])), fw = full.width / 5, fh = full.height / 5;
-  JOURNEYS[ji].levels.forEach((l, i) => {
-    const cx = (i % 5) * c, cy = Math.floor(i / 5) * c, done = solved.has(l.name), g = done ? -0.5 : c * 0.14;
-    x.save(); x.beginPath(); x.roundRect(cx + g, cy + g, c - 2 * g, c - 2 * g, done ? 0 : 16); x.clip();
-    x.drawImage(full, (i % 5) * fw, Math.floor(i / 5) * fh, fw, fh, cx - 0.5, cy - 0.5, c + 1, c + 1); x.restore();
-  });
+  const W = (cv.width = cv.height = 520), x = cv.getContext('2d'), gap = 20, t = (W - 4 * gap) / 5, step = t + gap, R = 20;
+  const { full } = small(LEVELS.find(l => l.name === COVERS[ji])), levels = JOURNEYS[ji].levels;
+  const on = (r, c) => r >= 0 && c >= 0 && r < 5 && c < 5 && solved.has(levels[r * 5 + c].name);
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+    const X = c * step, Y = r * step, me = on(r, c);
+    const L = me && on(r, c - 1), T = me && on(r - 1, c), Rt = me && on(r, c + 1), B = me && on(r + 1, c);
+    // a corner stays round only where the block really ends
+    x.beginPath(); x.roundRect(X, Y, t, t, [L || T ? 0 : R, T || Rt ? 0 : R, Rt || B ? 0 : R, B || L ? 0 : R]); x.fill();
+    if (Rt) x.fillRect(X + t - 1, Y, gap + 2, t);
+    if (B) x.fillRect(X, Y + t - 1, t, gap + 2);
+    // where four tiles meet: full if all are solved, a soft inner curve if three are
+    const four = [me, on(r, c + 1), on(r + 1, c), on(r + 1, c + 1)], n = four.filter(Boolean).length;
+    if (r < 4 && c < 4 && n >= 3) {
+      const gx = X + t, gy = Y + t, miss = four.indexOf(false);
+      x.beginPath();
+      if (miss < 0) x.rect(gx - 1, gy - 1, gap + 2, gap + 2);
+      else {
+        const mx = gx + (miss % 2) * gap, my = gy + (miss >> 1) * gap, ox = 2 * gx + gap - mx, oy = 2 * gy + gap - my; // missing and opposite corners
+        const sx = Math.sign(ox - mx), sy = Math.sign(oy - my);
+        x.moveTo(ox + sx, oy + sy); x.lineTo(mx, oy + sy); x.lineTo(mx, oy);
+        x.quadraticCurveTo(ox, oy, ox, my); x.lineTo(ox + sx, my); x.closePath();
+      }
+      x.fill();
+    }
+  }
+  x.globalCompositeOperation = 'source-in'; x.imageSmoothingQuality = 'high';
+  x.drawImage(full, 0, 0, W, W);
 }
 const doneIn = j => j.levels.filter(l => solved.has(l.name)).length;
 
@@ -453,7 +501,8 @@ $('hint').onclick = hint;
 $('next').onclick = () => { const { journey, n } = G.level, id = JOURNEYS[journey].id; go(n === 24 ? id : `${id}/${n + 2}`); };
 $('sound').onclick = () => {
   soundOn = !soundOn; store.set('sound', soundOn);
-  $('sound').setAttribute('aria-pressed', soundOn); pluck(note(7));
+  $('sound').setAttribute('aria-pressed', soundOn);
+  if (soundOn) { session('playback'); pluck(note(7)); } else { audio?.suspend(); session('auto'); }
 };
 $('sound').setAttribute('aria-pressed', soundOn);
 route();

@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <main id="home">
@@ -40,6 +40,8 @@
 
 <section id="game" hidden aria-label="Puzzle">
   <canvas id="board" tabindex="0" role="application" aria-label="Colour tiles. Arrow keys move, space picks up and places."></canvas>
+  <label id="pad" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
+  <label id="tick" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
   <header class="bar">
     <button id="back" class="icon" aria-label="Back to journey"><svg viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
     <h2 id="title"></h2>
@@ -52,8 +54,8 @@
   </div>
   <p id="live" class="sr" aria-live="polite"></p>
 </section>
-<script src="color.js"></script>
-<script src="levels.js"></script>
-<script src="game.js"></script>
+<script src="color.js?v=2"></script>
+<script src="levels.js?v=2"></script>
+<script src="game.js?v=2"></script>
 </body>
 </html>
