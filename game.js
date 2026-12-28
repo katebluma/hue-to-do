@@ -16,6 +16,42 @@ const FIRST_TEN = ['First Light', 'Lagoon', 'Late Peach', 'Aurora', 'Sherbet', '
 const solved = new Set(store.get('solved', []).map(x => (typeof x === 'number' ? FIRST_TEN[x] : x))); // numbers: saves from the first version
 navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clear progress
 
+/* ---------- drops: 15 to begin with, 15 more every day, saved up if unused ---------- */
+const DAILY = 15, COST_NEW = 3, COST_REPLAY = 1;
+const today = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); }; // the phone's own calendar day
+let purse = store.get('drops', null);
+if (!purse || !Number.isFinite(purse.n) || !Number.isFinite(purse.day)) { purse = { n: DAILY, day: today() }; store.set('drops', purse); }
+function collect() {
+  purse = store.get('drops', purse); // another open tab may have spent some
+  const days = today() - purse.day;
+  if (days > 0) { purse = { n: purse.n + days * DAILY, day: today() }; store.set('drops', purse); }
+  showDrops(days > 0);
+}
+const drops = n => `${n} ${n === 1 ? 'drop' : 'drops'}`;
+function showDrops(pop) {
+  document.querySelectorAll('.purse').forEach(b => {
+    b.lastElementChild.textContent = purse.n; b.setAttribute('aria-label', `You have ${drops(purse.n)}. Get more`);
+    if (pop) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+  });
+}
+/* a puzzle is paid for once; its saved board makes coming back to it free until it is solved */
+function savedBoard(level) {
+  const b = store.get('board.' + level.name, null), n = level.cols * level.rows;
+  return b && Array.isArray(b.at) && Array.isArray(b.fixed) && new Set(b.at).size === n && b.at.every(t => t >= 0 && t < n) ? b : null;
+}
+const cost = level => (savedBoard(level) ? 0 : solved.has(level.name) ? COST_REPLAY : COST_NEW);
+function play(level) {
+  collect();
+  const c = cost(level);
+  if (c > purse.n) return openMore();
+  if (c) {
+    purse = { ...purse, n: purse.n - c }; store.set('drops', purse); showDrops();
+    const fixed = fixedSet(level);
+    store.set('board.' + level.name, { at: shuffle(level, fixed), fixed: [...fixed], fresh: true });
+  }
+  go(`${JOURNEYS[level.journey].id}/${level.n + 1}`);
+}
+
 /* ---------- haptics ----------
    Android: the vibration API. iPhone has none for websites, but its native on/off switch ticks when toggled.
    The board sits under a label for a hidden switch (#pad), so a real tap ticks on every iPhone with iOS 17.4+.
@@ -77,26 +113,27 @@ const fixedSet = level => new Set(level.fixed.map(([r, c]) => r * level.cols + c
 
 function start(index, fresh = false) {
   const level = LEVELS[index], n = level.cols * level.rows;
-  const saved = !fresh && store.get('board.' + level.name, null);
-  const ok = saved && Array.isArray(saved.at) && new Set(saved.at).size === n && saved.at.every(t => t >= 0 && t < n);
+  const ok = !fresh && savedBoard(level), saved = ok, intro = !ok || ok.fresh; // first look: show the sorted colours before they scatter
   const fixed = ok ? new Set(saved.fixed) : fixedSet(level);
   G = {
     index, level, fixed, at: ok ? saved.at : shuffle(level, fixed),
     tiles: Array.from({ length: n }, (_, i) => ({ x: i % level.cols, y: Math.floor(i / level.cols), vx: 0, vy: 0, lift: 0, z: 0 })),
     picked: null, drag: null, over: null, cursor: null, rings: [], born: performance.now(),
-    dealAt: performance.now() + (calm.matches ? 0 : ok ? 350 : 1000), dealt: false, wonAt: 0, lastSlot: 0, shake: null,
+    dealAt: performance.now() + (calm.matches ? 0 : intro ? 1000 : 350), dealt: false, wonAt: 0, lastSlot: 0, shake: null,
   };
   show('game');
   $('game').classList.remove('won');
   $('done').classList.remove('show'); $('done').inert = true;
   $('title').textContent = `${JOURNEYS[level.journey].name} ${level.n + 1}`;
   $('doneName').textContent = level.name;
-  $('next').textContent = level.n === 24 ? 'Finish journey' : 'Next';
+  const after = level.n < 24 && LEVELS[index + 1];
+  $('next').replaceChildren(after ? 'Next' : 'Finish journey');
+  if (after && cost(after)) $('next').append(price(cost(after)));
   $('live').textContent = '';
   layout();
   const S = Math.floor(clamp(Math.sqrt(150000 / n), 24, view.cell * view.dpr + 24));
   G.img = paint(level, S);
-  if (!saved) save();
+  if (intro) save();
   wake();
 }
 const save = () => store.set('board.' + G.level.name, { at: G.at, fixed: [...G.fixed] });
@@ -437,7 +474,7 @@ function map(ji) {
     const li = el('li'), b = el('button', l === next ? 'next' : ''), cv = el('canvas'), done = solved.has(l.name);
     b.setAttribute('aria-label', `${i + 1}${done ? ', solved, ' + l.name : ''}`);
     if (done) b.title = l.name;
-    b.append(cv, el('span', '', i + 1)); b.onclick = () => go(`${j.id}/${i + 1}`); li.append(b); work.push(() => thumb(cv, l));
+    b.append(cv, el('span', '', i + 1)); b.onclick = () => (savedBoard(l) ? play(l) : openPlay(l)); li.append(b); work.push(() => thumb(cv, l));
     return li;
   }));
   scrollTo(0, 0); draws(work);
@@ -447,14 +484,46 @@ function map(ji) {
 const go = where => { location.hash = where; };
 function route() {
   const [id, n] = location.hash.slice(1).split('/'), ji = JOURNEYS.findIndex(j => j.id === id);
-  jobs = [];
-  if (ji < 0) home(); else if (+n >= 1 && +n <= 25) start(ji * 25 + +n - 1); else map(ji);
+  jobs = []; collect();
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  if (ji < 0) return home();
+  if (!(+n >= 1 && +n <= 25)) return map(ji);
+  if (savedBoard(LEVELS[ji * 25 + +n - 1])) return start(ji * 25 + +n - 1);
+  location.replace('#' + id); // not paid for yet, or already solved: back to the journey
 }
 addEventListener('hashchange', route);
 
 $('mapBack').onclick = () => go('');
-$('back').onclick = () => go(JOURNEYS[G.level.journey].id);
+$('leave').onclick = $('back').onclick = () => go(JOURNEYS[G.level.journey].id);
 $('restart').onclick = () => { if (canPlay()) start(G.index, true), save(); };
 $('hint').onclick = hint;
-$('next').onclick = () => { const { journey, n } = G.level, id = JOURNEYS[journey].id; go(n === 24 ? id : `${id}/${n + 2}`); };
+$('next').onclick = () => { if (G.level.n === 24) go(JOURNEYS[G.level.journey].id); else play(LEVELS[G.index + 1]); };
+
+/* ---------- pop-ups ---------- */
+const DROP = '<svg class="drop" viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#dropFill)" stroke="none" d="M12 2.2c3.6 4.4 7 8.3 7 12.3a7 7 0 0 1-14 0c0-4 3.4-7.9 7-12.3z"/></svg>';
+function price(n) { const e = el('span', 'price'); e.innerHTML = DROP; e.append(n); e.setAttribute('aria-label', drops(n)); return e; }
+document.querySelectorAll('.purse').forEach(b => { b.innerHTML = DROP + '<b></b>'; b.onclick = () => openMore(); });
+
+function openPlay(level) {
+  collect();
+  const c = cost(level), again = solved.has(level.name), enough = purse.n >= c;
+  thumb($('playArt'), level);
+  $('playTitle').textContent = again ? level.name : `${JOURNEYS[level.journey].name} ${level.n + 1}`;
+  $('playInfo').textContent = enough ? `${level.cols * level.rows} tiles` : `You need ${drops(c)} and have ${purse.n}.`;
+  $('playGo').replaceChildren(...(enough ? [again ? 'Play again' : 'Play', price(c)] : ['Get more drops']));
+  $('playGo').onclick = () => { $('play').close(); if (enough) play(level); else openMore(); };
+  $('play').showModal();
+}
+function openMore() {
+  collect();
+  const now = new Date(), left = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 6e4), h = Math.floor(left / 60);
+  $('moreTitle').textContent = `You have ${drops(purse.n)}`;
+  $('moreInfo').textContent = `${DAILY} new drops arrive in ${h ? h + '\u00a0h\u00a0' : ''}${left % 60}\u00a0min. Unused drops are kept.`;
+  $('more').showModal();
+}
+$('getMore').onclick = openMore;
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d || e.target.closest('.close')) d.close(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) collect(); });
+setInterval(collect, 60000);
+
 route();
