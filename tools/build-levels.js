@@ -1,6 +1,8 @@
 /* Makes ../levels.js. Run: node tools/build-levels.js, or add journey ids to rebuild only those and keep the rest.
    Each line below is one puzzle: name | four corner colours. "*" reuses a hand-made original.
-   Optional extras: | size | which tiles are locked: border, inner or chess. Without the last one they are scattered.
+   Optional extras: | size | which tiles are locked | straight or swirl.
+   Locks: corners, border, inner, sides, ends, stripes, cross, chess or diagonal; left out, they are scattered.
+   straight is a plain blend between the four corners, swirl bends more than the rest of its journey.
    The script fills in the colours between the corners, picks the fixed tiles, and measures
    difficulty so every journey climbs from easier to harder. */
 const fs = require('fs'), path = require('path');
@@ -36,6 +38,32 @@ Blue Hour Tea|a8d8ff 4a50c0 ffc8a8 b0407f
 Garden Gate|a8ec90 ffd870 3a9fb8 c84fa0
 Slow Dance|ffb0c8 ff7a5a 9a70f0 3a2a8a
 Golden Nap|ffeea0 ff9a4a d078c0 3f4fb8` },
+  { id: 'lazy-sunday', name: 'Lazy Sunday', shards: 5, from: 13, to: 46, floor: 0.04, warp: [0.01, 0.06], mesh: [[2,2],[2,3],[3,3]], list: `
+Bed Head|ffe3b0 ff9a7a c0b0ff 6a5fd0|3x5|corners|straight
+Oat Latte|fff0d0 ffb060 b0a0f0 a04080|4x4|chess|straight
+Slippers|ffc0d0 ff7f90 a8e0ff 5a80e0|3x5
+Buttered Toast|fff2a0 ffa030 ff90b0 7048c0|4x4|sides|straight
+Peach Nap|ffe0c0 ff9f80 ffb0d8 8a6fe0|4x5|border
+Soft Boiled|fff6b0 ffc050 a0e0d8 4a90d0|4x4|corners|straight
+Bath Salts|d0f0ff 90a8ff ffc0e0 a060d0|4x5|chess
+Cucumber Water|ecff90 60d090 b8d0ff 3060c8|4x5|ends|straight
+Fresh Flowers|ffd0e8 ff80a8 fff090 70c870|4x5
+Rice Pudding|ffe8d8 f8b0b8 c8d0ff 7070d8|4x5|stripes|straight
+Morning Paper|d8e8ff 80a0f0 ffd8b0 e87888|4x5|inner
+Plum Robe|e0b0f0 9050b8 ffb8a0 d04878|4x5|corners|straight
+Honey Spoon|ffe880 ffa838 ffb0b0 b84890|4x6|cross
+Cat Stretch|ffc890 f07858 90d8d0 4868b8|4x6|chess|swirl
+Mango Lassi|ffd860 ff8850 ffc8d8 c860b8|4x6|sides
+Silk Pillow|f0d0ff a890ff a8f0e8 4898d8|4x5|corners
+Radio Song|ff90a0 ffd878 6888f0 48c8c0|5x5|diagonal
+Matcha|fbffc0 a0e868 88f0e0 28a890|4x6|border|straight
+Long Lunch|ffb078 ffe8a0 e05890 68b0f0|5x5|inner|swirl
+Grapefruit|ffb8a8 ff5880 ffeca0 ff9848|4x6
+Daydream|90c8ff b070ff ffe890 ff5888|4x5|corners|straight
+Phone Off|88e8d8 4080d8 ffb098 8848a8|5x6|stripes
+Vanilla Smoke|fff0c0 f0a8c0 98b8f0 6048b0|5x6|chess
+Second Breakfast|ffe068 ff7870 88d8a0 5068d0|5x5
+One More Episode|ff98b8 ffd070 58b8f0 6848d8|5x6|corners|swirl` },
   { id: 'sugar-coast', name: 'Sugar Coast', from: 24, to: 62, floor: 0.034, warp: [0.03, 0.07], mesh: [[2,3],[3,3],[3,3]],
     grids: [[4,5,3],[4,6,4],[5,5,4],[4,7,2],[5,6,6],[5,7,6]], list: `
 Flip Flops|ffe45a ff6f91 3fd0d0 5a4fe0
@@ -63,6 +91,32 @@ Riptide|a0f0d0 2a80d0 f0a0d0 1f2f80
 Sunburn|ffe090 ff4f4f ff90c0 7a1f7a
 Sugar Kelp|e0f090 2f9f80 f0b060 1f4080
 Motel Pool|5fe8f0 ff80b0 3060e0 ffb060` },
+  { id: 'velvet-tide', name: 'Velvet Tide', shards: 5, from: 25, to: 68, floor: 0.034, warp: [0.03, 0.08], mesh: [[2,3],[3,3],[3,3]], list: `
+Sea Foam|e0ffd0 40d0b0 c0a8ff 3048d0|5x5|chess|straight
+Coral Lipstick|ffc8a8 ff5868 ffa0d0 9038a0|5x5|cross
+Pearl Diver|fff0d0 a080ff 70f0e0 2058c0|4x6|corners|straight
+Night Market|ffc048 f04868 7858d8 2888b8|5x6|border
+Salted Caramel|ffe8b0 ff8040 b0a0ff 702890|5x6|sides|straight
+Moon Jelly|e8d8ff 9878f8 ffb8d8 40a8d0|5x6|inner|swirl
+Harbour Lights|ffe078 ff8068 5890e0 4838a8|5x6
+Turquoise Taxi|ffd840 68d898 28b8d0 3858c8|5x6|diagonal
+Shell Phone|ffc8c0 ff88b0 ffe8a0 58b8b0|5x5|corners
+Anemone|ff80c0 a058e0 ffb870 38a8b0|5x7|chess|swirl
+Rum Punch|ffb850 f84858 f8d8a0 a838a0|5x7|ends
+Kelp Forest|d0f080 48b078 50c0d8 2858a0|5x7|stripes|straight
+Seahorse|ffd888 ff9858 80d0f0 7050c0|5x6
+Silver Fish|c0f0ff 4070e8 ffb0b8 5028a0|5x5|corners|straight
+Sunken Treasure|ffe058 e88040 40c0b0 4840a8|5x7|border|swirl
+Deep Breath|b0f0f8 4898e8 b8a0ff 3040a8|5x7|cross
+Sandbar|fff0c0 ffb880 70d8d8 d06090|5x6|corners
+Plankton|c8f868 40c8a0 f890b8 4050c8|6x7|chess
+Siren Song|f8a8e8 8850e8 68e8d8 d83880|6x7|inner
+Octopus Ink|ff98a8 b83890 8878f0 283088|5x7
+Cuttlefish|f8d0a0 e87098 58c8d0 5838b0|6x7|sides|swirl
+Siesta|ffd068 ff6858 e898e0 4060c8|6x7|diagonal
+Abalone|a8f0d8 58a0e8 ffa8d8 6838b8|5x6|corners|swirl
+Full Sail|ff7868 ffe098 3888e0 60d8c0|6x7|stripes|swirl
+High Water|70e8e0 3068e0 ffa068 c03098|6x7||swirl` },
   { id: 'cloud-parade', name: 'Cloud Parade', seed: 16, shards: 4, from: 26, to: 72, floor: 0.034, warp: [0.04, 0.08], mesh: [[3,3],[3,3],[3,3]], list: `
 Soap Bubble|ffd84a ff6f91 4fc8f0 5a4fe0|5x6|chess
 Peach Sorbet|ffe6b0 ff8a5a 7fd8d0 7a4fc0|5x6|border
@@ -230,7 +284,10 @@ function shape(kind, cols, rows, flip) {
   const deep = Math.min(cols, rows) > 6 ? 2 : 1, out = []; // inner: how many rings around the locked middle stay loose
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const edge = Math.min(r, c, rows - 1 - r, cols - 1 - c);
-    if (kind === 'border' ? edge === 0 : kind === 'inner' ? edge >= deep : (r + c + flip) % 2 === 0) out.push([r, c]);
+    const side = c === 0 || c === cols - 1, end = r === 0 || r === rows - 1;
+    const on = { corners: side && end, border: edge === 0, inner: edge >= deep, sides: side, ends: end, stripes: (r + flip) % 2 === 0,
+      cross: r === rows >> 1 || c === cols >> 1, chess: (r + c + flip) % 2 === 0, diagonal: (r + c + flip) % 3 === 0 };
+    if (on[kind]) out.push([r, c]);
   }
   return out;
 }
@@ -241,18 +298,18 @@ function buildPack(pack, shard = 0) {
   const grids = pack.grids && pack.grids.flatMap(([c, r, n]) => Array(n).fill([c, r]));
   if (lines.length !== 25 || (grids && grids.length !== 25)) throw Error(pack.name + ' ' + lines.length);
   let prev = 0;
-  const levels = lines.map(([name, spec, size, lock], i) => {
+  const levels = lines.map(([name, spec, size, lock, style], i) => {
     if (pack.shards && i % pack.shards !== shard) return null;
     const t = i / 24, [cols, rows] = size ? size.split('x').map(Number) : grids[i], target = pack.from * (pack.to / pack.from) ** t;
     const old = spec === '*' && originals[name];
-    const [mc, mr] = pack.mesh[Math.min(2, Math.floor(t * 3))];
+    const [mc, mr] = style === 'straight' ? [2, 2] : style === 'swirl' ? [3, 4] : pack.mesh[Math.min(2, Math.floor(t * 3))];
     let best = null;
     for (let k = 0; k < (old ? 1500 : lock ? 120000 : 2500); k++) {
       const rand = rng(k * 7919 + i * 131 + (pack.seed || pack.id.length) * 104729 + 1);
       const share = lerp(0.18, 0.36, rand());
       const l = {
         name, cols, rows,
-        warp: old ? old.warp : +(lerp(...pack.warp, t) * lerp(0.8, 1.2, rand())).toFixed(3),
+        warp: old ? old.warp : style === 'straight' ? 0 : +((style === 'swirl' ? 0.11 : lerp(...pack.warp, t)) * lerp(0.8, 1.2, rand())).toFixed(3),
         colors: old ? old.colors : mesh(spec.split(' ').map(h => '#' + h), mc, mr, rand),
         fixed: lock ? shape(lock, cols, rows, k % 2) : anchors(cols, rows, Math.max(4, Math.round(cols * rows * share)), rand),
       };
@@ -261,7 +318,7 @@ function buildPack(pack, shard = 0) {
       for (let x = 0; !lock && x < 10 && m.min < (old ? 0.02 : pack.floor) && l.fixed.length < cols * rows * 0.42; x++) { l.fixed.push(m.pair); m = measure(l); }
       const cost = Math.abs(Math.log(m.hard / target)) * 3 + Math.max(0, pack.floor - m.min) * 90 + Math.max(0, 0.0195 - m.min) * 3000 + m.mud * 4 + m.dirty * 14 - m.vivid * 8 + Math.max(0, m.hard / target - 1.07) * 25
         + (pack.shards ? Math.max(0, 0.0202 - m.min) * 9000 + Math.max(0, m.mud - 0.08) * 60 : m.hard <= prev ? 60 + (prev - m.hard) : 0);
-      if (!best || cost < best.cost) best = { l, m, cost, lock };
+      if (!best || cost < best.cost) best = { l, m, cost, lock, style };
     }
     prev = best.m.hard;
     return best;
@@ -289,5 +346,5 @@ fs.writeFileSync(path.join(__dirname, '../levels.js'),
   `/* ${PLAN.length} journeys of 25 puzzles, easiest first. Made by tools/build-levels.js.
    colors: control colours, rows top to bottom. warp/bend: how the gradient curves. fixed: [row, col] tiles that never move. */
 const JOURNEYS = [\n` + out.map(p => `  { id: '${p.id}', name: '${p.name}', levels: [\n` + p.levels.map(x => '    ' + JSON.stringify(x.l)).join(',\n') + '\n  ] }').join(',\n') + '\n];\n');
-out.forEach(p => p.levels.forEach(({ l, m, lock }, i) => m && console.log(`${p.name} ${i + 1} ${l.name}: ${l.cols}x${l.rows}=${l.cols * l.rows} ${lock || 'scattered'} loose ${m.loose} hard ${m.hard.toFixed(1)} min ${m.min.toFixed(3)} dirty ${m.dirty.toFixed(2)} mud ${m.mud.toFixed(2)}${m.min < 0.0195 ? '  <-- LOOKALIKE' : ''}`)));
+out.forEach(p => p.levels.forEach(({ l, m, lock, style }, i) => m && console.log(`${p.name} ${i + 1} ${l.name}: ${l.cols}x${l.rows}=${l.cols * l.rows} ${lock || 'scattered'} ${style || '-'} loose ${m.loose} hard ${m.hard.toFixed(1)} min ${m.min.toFixed(3)} dirty ${m.dirty.toFixed(2)} mud ${m.mud.toFixed(2)}${m.min < 0.0195 ? '  <-- LOOKALIKE' : ''}`)));
 });

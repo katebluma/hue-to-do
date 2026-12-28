@@ -529,7 +529,7 @@ function thumb(cv, level) {
 
 /* a journey's cover is one gradient in 25 tiles. Neighbouring solved tiles join into a single block:
    every tile keeps its size and place, only the gap between them fills in. */
-const COVERS = ['Late Peach', 'Sherbet', 'Big Finish', 'Hibiscus', 'Northern Sky', 'Quasar', 'Encore', 'Infinity Mirror'];
+const COVERS = ['Late Peach', 'Long Lunch', 'Sherbet', 'Full Sail', 'Big Finish', 'Hibiscus', 'Northern Sky', 'Quasar', 'Encore', 'Infinity Mirror'];
 function cover(cv, ji) {
   const W = (cv.width = cv.height = 520), x = cv.getContext('2d'), gap = 20, t = (W - 4 * gap) / 5, step = t + gap, R = 20;
   const { full } = small(LEVELS.find(l => l.name === COVERS[ji])), levels = JOURNEYS[ji].levels;
