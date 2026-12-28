@@ -20,7 +20,15 @@ const isDaily = level => level.day !== undefined;
 const dateOf = day => new Date(day * 864e5), iso = day => dateOf(day).toISOString().slice(0, 10);
 const say = (day, opts) => dateOf(day).toLocaleDateString('en-GB', { ...opts, timeZone: 'UTC' });
 const FIRST_TEN = ['First Light', 'Lagoon', 'Late Peach', 'Aurora', 'Sherbet', 'Tidepool', 'Hibiscus', 'Northern Sky', 'Opal', 'Prism'];
-const solved = new Set(store.get('solved', []).map(x => (typeof x === 'number' ? FIRST_TEN[x] : x))); // numbers: saves from the first version
+/* puzzles renamed after they went live: carry their progress over */
+const RENAMED = {
+  'Hopscotch': 'Soap Bubble', 'Picture Frame': 'Peach Sorbet', 'Corner Shop': 'Parakeet', 'Window Box': 'Tutti Frutti', 'Hula Hoop': 'Flamingo Feather', 'Tic Tac Toe': 'Lime Soda', 'Garden Fence': 'Tree Frog', 'Pinwheel': 'Confetti', 'Jump Rope': 'Cotton Sky', 'Bus Stop': 'Brass Band', 'Merry Go Round': 'Roller Disco', 'Domino': 'Grape Fizz', 'Double Dutch': 'Hot Sauce', 'Street Party': 'Big Finish', 'Velvet Rope': 'Red Velvet', 'Checkmate': 'Plum Wine', 'Marble Floor': 'Pearl Earring', 'Gilded Frame': 'Champagne', 'Trapdoor': 'Emerald Ring', 'Queen’s Gambit': 'Tango', 'Revolving Door': 'Disco Ball', 'Harlequin': 'Sequins', 'Hidden Room': 'Moonstone', 'Labyrinth': 'Chameleon', 'Looking Glass': 'Perfume', 'Opera Box': 'Aria',
+};
+for (const [was, name] of Object.entries(RENAMED)) {
+  const b = store.get('board.' + was, null);
+  if (b) { store.set('board.' + name, b); store.set('board.' + was, null); }
+}
+const solved = new Set(store.get('solved', []).map(x => (typeof x === 'number' ? FIRST_TEN[x] : RENAMED[x] || x))); // numbers: saves from the first version
 navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clear progress
 
 /* ---------- drops: 15 to begin with, 15 more every day, saved up if unused ---------- */
@@ -521,7 +529,7 @@ function thumb(cv, level) {
 
 /* a journey's cover is one gradient in 25 tiles. Neighbouring solved tiles join into a single block:
    every tile keeps its size and place, only the gap between them fills in. */
-const COVERS = ['Late Peach', 'Sherbet', 'Street Party', 'Hibiscus', 'Northern Sky', 'Quasar', 'Encore', 'Infinity Mirror'];
+const COVERS = ['Late Peach', 'Sherbet', 'Big Finish', 'Hibiscus', 'Northern Sky', 'Quasar', 'Encore', 'Infinity Mirror'];
 function cover(cv, ji) {
   const W = (cv.width = cv.height = 520), x = cv.getContext('2d'), gap = 20, t = (W - 4 * gap) / 5, step = t + gap, R = 20;
   const { full } = small(LEVELS.find(l => l.name === COVERS[ji])), levels = JOURNEYS[ji].levels;

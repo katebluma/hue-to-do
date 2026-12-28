@@ -63,32 +63,32 @@ Riptide|a0f0d0 2a80d0 f0a0d0 1f2f80
 Sunburn|ffe090 ff4f4f ff90c0 7a1f7a
 Sugar Kelp|e0f090 2f9f80 f0b060 1f4080
 Motel Pool|5fe8f0 ff80b0 3060e0 ffb060` },
-  { id: 'hopscotch-street', name: 'Hopscotch Street', shards: 4, from: 26, to: 72, floor: 0.034, warp: [0.04, 0.08], mesh: [[3,3],[3,3],[3,3]], list: `
-Hopscotch|ffd84a ff6f91 4fc8f0 5a4fe0|5x6|chess
-Picture Frame|ffe6b0 ff8a5a 7fd8d0 7a4fc0|5x6|border
-Corner Shop|c8f080 3fb890 ffb0c0 d04f90|4x7
+  { id: 'cloud-parade', name: 'Cloud Parade', seed: 16, shards: 4, from: 26, to: 72, floor: 0.034, warp: [0.04, 0.08], mesh: [[3,3],[3,3],[3,3]], list: `
+Soap Bubble|ffd84a ff6f91 4fc8f0 5a4fe0|5x6|chess
+Peach Sorbet|ffe6b0 ff8a5a 7fd8d0 7a4fc0|5x6|border
+Parakeet|c8f080 3fb890 ffb0c0 d04f90|4x7
 Paper Plane|c0ecff 5a90f0 ffd890 f0607a|5x6|inner
 Gumball|ff6f8f ffe27a 5fd0e8 7a50e8|5x7|chess
-Window Box|ff9fc0 ffd070 4fb880 3f60c0|5x7|border
+Tutti Frutti|ff9fc0 ffd070 4fb880 3f60c0|5x7|border
 Chalk Dust|ffe0f0 a8d8ff ffc090 8a6fe0|5x6
-Hula Hoop|ff7ab0 ffb84a 6fe0c0 4a5fe0|5x7|inner
-Tic Tac Toe|fff09a 6fd8a0 ff8f70 a04fc0|5x7|chess
+Flamingo Feather|ff7ab0 ffb84a 6fe0c0 4a5fe0|5x7|inner
+Lime Soda|fff09a 6fd8a0 ff8f70 a04fc0|5x7|chess
 Penny Sweets|ffc0d8 ff6f70 a0e8d0 6a70e8|5x7
-Garden Fence|e8f58a 4fb86a ffb870 2f7fb0|6x7|border
-Pinwheel|ff5f6f ffd85a 40b8e0 6a40c8|6x7|chess
-Jump Rope|ffd0a0 f0609a 80e0f0 4050c0|5x8|inner
-Bus Stop|ffe070 f07050 60b8d8 503a98|5x7
+Tree Frog|e8f58a 4fb86a ffb870 2f7fb0|6x7|border
+Confetti|ff5f6f ffd85a 40b8e0 6a40c8|6x7|chess
+Cotton Sky|ffd0a0 f0609a 80e0f0 4050c0|5x8|inner
+Brass Band|ffe070 f07050 60b8d8 503a98|5x7
 Lemonade Stand|fff38a ffa850 80e0b0 d85090|6x7|border
 Yo-Yo|a0f0e0 3f80e8 ff90a8 6a30b0|6x7|chess
 Marble Run|b0f0c0 40a8d8 f8a0e0 5a40c0|6x7
-Merry Go Round|ffc85a f0508a 70d8f0 5a38b8|6x7|inner
+Roller Disco|ffc85a f0508a 70d8f0 5a38b8|6x7|inner
 Sticker Album|ff90d0 8a70ff ffe080 30b8a0|6x8|border
-Domino|c8b0ff 5a50e0 ffa080 c03080|6x8|chess
+Grape Fizz|c8b0ff 5a50e0 ffa080 c03080|6x8|chess
 Kite Day|90e0ff ffd8a0 4070e0 f07090|6x7
 Treehouse|d8f070 40a870 ffa860 a03f80|6x8|inner
-Double Dutch|ff8050 ffd890 a040c0 30a8d0|6x8
+Hot Sauce|ff8050 ffd890 a040c0 30a8d0|6x8
 Jawbreaker|ff70a0 ffe890 50c8b0 5038c8|6x8|chess
-Street Party|ffe050 ff5078 40d0e0 5a28c0|6x8` },
+Big Finish|ffe050 ff5078 40d0e0 5a28c0|6x8` },
   { id: 'fever-garden', name: 'Fever Garden', from: 42, to: 100, floor: 0.028, warp: [0.05, 0.09], mesh: [[3,3],[3,3],[3,4]],
     grids: [[5,6,3],[5,7,6],[5,8,3],[6,7,5],[6,8,8]], list: `
 Wet Leaves|d0f07a 1f9a6a 5fd0c0 1f3f70
@@ -198,29 +198,29 @@ Carnival Glass|60f0b0 4070f0 ff60a0 ffd060
 Everything Bagel|ffe8a0 f05080 40b0d0 3a20a0
 Encore|ff6060 ffe860 20c8d0 6a20d0` },
   { id: 'hall-of-mirrors', name: 'Hall of Mirrors', shards: 9, from: 110, to: 285, floor: 0.021, warp: [0.07, 0.12], mesh: [[4,4],[4,5],[4,5]], list: `
-Velvet Rope|ff6080 a02070 ffc890 3a2a90|8x10|border
-Checkmate|ffe8c0 e06090 60b8e0 2a2070|8x11|chess
-Looking Glass|c8f4ff 60a0f0 ffa8d0 5030a8|8x10|inner
+Red Velvet|ff6080 a02070 ffc890 3a2a90|8x10|border
+Plum Wine|ffe8c0 e06090 60b8e0 2a2070|8x11|chess
+Perfume|c8f4ff 60a0f0 ffa8d0 5030a8|8x10|inner
 Masquerade|ff60b0 6a30d0 ffd070 20a0a8|7x10
-Marble Floor|fff0e0 f0a0b0 80d0e0 4a50b8|8x11|chess
-Gilded Frame|fff0a0 ffa048 e06098 3a2888|8x11|border
+Pearl Earring|fff0e0 f0a0b0 80d0e0 4a50b8|8x11|chess
+Champagne|fff0a0 ffa048 e06098 3a2888|8x11|border
 Powder Room|ffd8e8 ff80a8 b0a0ff 3a3a98|7x10
-Trapdoor|70e0c8 2a68c0 ff8868 5a1a80|8x11|inner
-Queen’s Gambit|ffb060 e04068 7060e0 182060|8x12|chess
+Emerald Ring|70e0c8 2a68c0 ff8868 5a1a80|8x11|inner
+Tango|ffb060 e04068 7060e0 182060|8x12|chess
 Crystal Ball|d0fff0 58c8e0 c088ff 28208a|8x10
-Opera Box|ff7058 a82068 ffd898 38308a|8x11|border
+Aria|ff7058 a82068 ffd898 38308a|8x11|border
 Chandelier|fff4b8 ffb868 a0d8ff 7040c0|8x10
-Revolving Door|60e8e0 4858e0 ffb080 b02878|8x12|inner
-Harlequin|ff5070 ffe068 38b8c8 5828b8|8x12|chess
+Disco Ball|60e8e0 4858e0 ffb080 b02878|8x12|inner
+Sequins|ff5070 ffe068 38b8c8 5828b8|8x12|chess
 Secret Passage|a8f088 209888 f088c0 302080|8x11
 Mosaic|ffd058 f05868 48c0b0 3848c0|7x10
 Ballroom|ffc8d8 d868d0 ffc070 38289a|8x11
-Hidden Room|b8d8ff 5868e0 ff90a0 58188a|8x11|border
+Moonstone|b8d8ff 5868e0 ff90a0 58188a|8x11|border
 Smoke and Mirrors|e8d8ff 9068e8 ff98a8 1c2870|8x11
 Grand Staircase|ffe0a8 ff7060 80b8f8 48208a|8x12|inner
 Magic Lantern|ffe858 ff6848 9848d8 104888|8x12
 Phantom|88f0e8 3868d8 e868c8 180e58|8x12
-Labyrinth|d8f878 28a898 ff7088 301878|8x12|inner
+Chameleon|d8f878 28a898 ff7088 301878|8x12|inner
 Infinity Mirror|f8a0f0 5048e8 58e0d8 180a60|8x12
 Curtain Call|ff6858 ffe078 8838d8 18b0d0|8x12` },
 ];
@@ -248,7 +248,7 @@ function buildPack(pack, shard = 0) {
     const [mc, mr] = pack.mesh[Math.min(2, Math.floor(t * 3))];
     let best = null;
     for (let k = 0; k < (old ? 1500 : lock ? 120000 : 2500); k++) {
-      const rand = rng(k * 7919 + i * 131 + pack.id.length * 104729 + 1);
+      const rand = rng(k * 7919 + i * 131 + (pack.seed || pack.id.length) * 104729 + 1);
       const share = lerp(0.18, 0.36, rand());
       const l = {
         name, cols, rows,
