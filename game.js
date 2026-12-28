@@ -193,7 +193,7 @@ function start(level, fresh = false) {
   $('live').textContent = '';
   layout();
   const S = Math.floor(clamp(Math.sqrt(150000 / n), 24, view.cell * view.dpr + 24));
-  G.img = paint(level, S);
+  G.img = paint(level, S); makeStamps();
   if (intro) save();
   wake();
 }
@@ -211,7 +211,7 @@ function layout() {
   view.x = Math.round((view.w - view.cell * cols) / 2);
   view.y = Math.round(top + (view.h - top - bottom - view.cell * rows) / 2);
 }
-addEventListener('resize', () => { if (G) { layout(); wake(); } });
+addEventListener('resize', () => { if (G) { layout(); makeStamps(); wake(); } });
 
 /* ---------- moves ---------- */
 function swap(a, b, tapped = false) {
@@ -280,8 +280,8 @@ pad.addEventListener('pointermove', e => {
   if (!d) { if (canPlay() && e.pointerType === 'mouse') { const s = slotAt(e.clientX, e.clientY); pad.style.cursor = s !== null && !G.fixed.has(s) ? 'grab' : ''; } return; }
   if (e.pointerId !== d.id) return;
   d.x = e.clientX; d.y = e.clientY;
-  if (!d.moved && Math.hypot(d.x - d.x0, d.y - d.y0) > 7) {
-    d.moved = true; G.picked = null; pad.style.cursor = 'grabbing';
+  if (!d.moved && Math.hypot(d.x - d.x0, d.y - d.y0) > 5) {
+    d.moved = true; d.slipX = (d.x - d.x0) / view.cell; d.slipY = (d.y - d.y0) / view.cell; // the tile glides these first pixels instead of jumping G.picked = null; pad.style.cursor = 'grabbing';
     buzz(10);
   }
   if (d.moved) { const s = slotAt(d.x, d.y); G.over = s !== null && s !== d.s && !G.fixed.has(s) ? s : null; }
@@ -293,8 +293,8 @@ function release(e, cancelled) {
   const over = G.over;
   G.drag = G.over = null; pad.style.cursor = '';
   if (!cancelled) {
-    if (!d.moved) press(d.s);
-    else if (over !== null) swap(d.s, over);
+    if (over !== null) swap(d.s, over);
+    else if (!d.moved || Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 12) press(d.s); // a slightly shaky tap is still a tap
   }
   wake();
 }
@@ -318,12 +318,12 @@ canvas.addEventListener('keydown', e => {
 
 /* ---------- drawing ---------- */
 let raf = 0, last = 0;
-const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+const wake = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
 
 function frame(now) {
   raf = 0;
   if (!G || $('game').hidden) return;
-  const dt = Math.min(0.032, (now - last) / 1000 || 0.016); last = now;
+  const dt = last ? clamp((now - last) / 1000, 0.001, 0.05) : 0.016; last = now;
   if (draw(now, dt)) raf = requestAnimationFrame(frame);
 }
 
@@ -334,27 +334,37 @@ function draw(now, dt) {
 
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.clearRect(0, 0, view.w, view.h);
-  ctx.imageSmoothingQuality = 'high';
+  if (G.drag) busy = true;
+  const dots = clamp((now - G.dealAt) / 400); // the marks on fixed tiles fade in after the shuffle
+  if (dots < 1) busy = true;
 
-  /* move tiles: a gently damped spring toward wherever each one belongs */
+  /* move tiles: a gently damped spring toward wherever each one belongs.
+     Tiles at rest go into one picture, so a frame only has to draw the few that move. */
+  const still = [], live = [], steps = Math.ceil(dt / 0.009), step = dt / steps;
+  let key = '';
   G.at.forEach((id, s) => {
-    const t = tiles[id];
-    let [ty, tx] = G.dealt ? rowCol(s) : rowCol(id);
-    const held = G.drag?.moved && G.drag.s === s;
+    const t = tiles[id], [ty, tx] = G.dealt ? rowCol(s) : rowCol(id), held = G.drag?.moved && G.drag.s === s;
+    let rest = false;
     if (held) {
-      t.x = (G.drag.x - view.x) / cell - G.drag.gx; t.y = (G.drag.y - view.y) / cell - G.drag.gy; t.vx = t.vy = 0; t.z = 3;
-    } else if (calm.matches) { t.x = tx; t.y = ty; }
+      const d = G.drag, keep = Math.exp(-dt * 26); d.slipX *= keep; d.slipY *= keep;
+      t.x = (d.x - view.x) / cell - d.gx - d.slipX; t.y = (d.y - view.y) / cell - d.gy - d.slipY; t.vx = t.vy = 0; t.z = 3;
+    } else if (calm.matches) { t.x = tx; t.y = ty; rest = true; }
     else {
-      const k = G.wonAt ? 260 : now - G.dealAt < 900 ? 90 : 260, damp = 2 * Math.sqrt(k) * 0.82;
-      t.vx += ((tx - t.x) * k - t.vx * damp) * dt; t.vy += ((ty - t.y) * k - t.vy * damp) * dt;
-      t.x += t.vx * dt; t.y += t.vy * dt;
-      if (Math.abs(tx - t.x) + Math.abs(ty - t.y) + (Math.abs(t.vx) + Math.abs(t.vy)) * 0.05 < 0.003) { t.x = tx; t.y = ty; t.vx = t.vy = 0; if (t.z < 3) t.z = 0; }
+      const k = !G.wonAt && now - G.dealAt < 900 ? 90 : 380, damp = 2 * Math.sqrt(k) * 0.84;
+      for (let i = 0; i < steps; i++) {
+        t.vx += ((tx - t.x) * k - t.vx * damp) * step; t.vy += ((ty - t.y) * k - t.vy * damp) * step;
+        t.x += t.vx * step; t.y += t.vy * step;
+      }
+      if (Math.abs(tx - t.x) + Math.abs(ty - t.y) + (Math.abs(t.vx) + Math.abs(t.vy)) * 0.05 < 0.003) { t.x = tx; t.y = ty; t.vx = t.vy = 0; if (t.z < 3) t.z = 0; rest = true; }
       else busy = true;
     }
     const up = held || G.picked === s || (G.drag && G.drag.s === s) ? 1 : 0;
-    t.lift += (up - t.lift) * Math.min(1, dt * 18);
+    t.lift += (up - t.lift) * Math.min(1, dt * 20);
     if (Math.abs(up - t.lift) > 0.004) busy = true; else t.lift = up;
     if (!up && t.z === 3) t.z = 2;
+    const o = { id, s, t };
+    if (rest && !t.lift && G.shake?.s !== s && !(dots < 1 && G.fixed.has(s))) { still.push(o); key += id + ':' + s + (G.fixed.has(s) ? 'f,' : ','); }
+    else live.push(o);
   });
 
   const since = G.wonAt ? now - G.wonAt : -1;
@@ -365,17 +375,24 @@ function draw(now, dt) {
   const meltEnd = calm.matches ? 1 : farthest * SPREAD + MELT;
 
   if (since < meltEnd) {
-    const order = G.at.map((id, s) => ({ id, s, t: tiles[id] })).sort((a, b) => a.t.z - b.t.z);
-    for (const o of order) {
+    if (since < 0) {
+      if (key !== board.key) {
+        const { canvas: b, x } = board; board.key = key;
+        x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, b.width, b.height);
+        x.setTransform(view.dpr, 0, 0, view.dpr, -view.x * view.dpr, -view.y * view.dpr);
+        for (const o of still) drawTile(x, o, 0, 1, now);
+      }
+      ctx.drawImage(board.canvas, view.x, view.y, board.canvas.width / view.dpr, board.canvas.height / view.dpr);
+      for (const o of live.sort((a, b) => a.t.z - b.t.z)) drawTile(ctx, o, 0, dots, now);
+    } else for (const o of [...still, ...live]) {
       const [r, c] = rowCol(o.s);
-      const p = since < 0 ? 0 : ease(clamp((since - Math.hypot(r - lr, c - lc) * SPREAD) / MELT));
-      drawTile(o, p, now);
+      drawTile(ctx, o, ease(clamp((since - Math.hypot(r - lr, c - lc) * SPREAD) / MELT)), 1, now);
     }
     if (G.over !== null) {
       const [r, c] = rowCol(G.over);
       outline(c, r, 0, '#fff', 3, 1);
     }
-    if (G.cursor !== null) { const [r, c] = rowCol(G.cursor); outline(c, r, -1, '#28231e', 3, 1); }
+    if (G.cursor !== null) { const [r, c] = rowCol(G.cursor); outline(c, r, -1, night.matches ? '#f6ede1' : '#28231e', 3, 1); }
     G.rings = G.rings.filter(q => now < q.t + 650);
     for (const q of G.rings) {
       busy = true;
@@ -393,6 +410,7 @@ function draw(now, dt) {
   const bw = cell * level.cols, bh = cell * level.rows;
   const x = view.x * (1 - open), y = view.y * (1 - open);
   const w = bw + (view.w - bw) * open, h = bh + (view.h - bh) * open;
+  ctx.imageSmoothingQuality = 'high';
   if (open === 0) ctx.drawImage(img.full, x, y, w, h);
   else {
     const time = calm.matches ? 0 : Math.max(0, (t2 - 750) / 1000);
@@ -425,33 +443,50 @@ function outline(c, r, grow, color, width, alpha) {
   ctx.globalAlpha = 1;
 }
 
-function drawTile({ id, s, t }, melt, now) {
-  const { cell } = view, { img, level } = G, S = img.S;
-  const gap = Math.max(1, cell * 0.022) * (1 - melt) - 0.35 * melt; // overlaps slightly once melted: no seams
-  const size = (cell - 2 * gap) * (1 + 0.07 * t.lift);
+/* Every tile is painted once, corners and all, then only stamped. Same for the shadow of a lifted tile. */
+const night = matchMedia('(prefers-color-scheme: dark)');
+const layer = () => { const c = document.createElement('canvas'); return { canvas: c, x: c.getContext('2d'), key: '' }; };
+const board = layer(), stamps = layer(), shade = layer();
+function makeStamps() {
+  const { level, img } = G, { cols, rows } = level, { cell, dpr } = view, S = img.S, x = stamps.x;
+  const P = Math.round(cell * dpr), A = P + 2, gap = Math.max(1, cell * 0.022) * dpr, size = P - 2 * gap, rad = cell * 0.09 * dpr;
+  stamps.P = P; stamps.canvas.width = cols * A; stamps.canvas.height = rows * A;
+  x.imageSmoothingQuality = 'high';
+  for (let id = 0; id < cols * rows; id++) {
+    const c = id % cols, r = Math.floor(id / cols), X = c * A + 1 + gap, Y = r * A + 1 + gap;
+    x.save(); x.beginPath(); x.roundRect(X, Y, size, size, rad); x.clip();
+    x.drawImage(img.full, c * S, r * S, S, S, X, Y, size, size);
+    x.globalAlpha = FLAT; x.fillStyle = img.flat[id]; x.fillRect(X, Y, size, size);
+    x.restore();
+  }
+  const M = (shade.M = Math.ceil(40 * dpr)), y = shade.x;
+  shade.canvas.width = shade.canvas.height = P + 2 * M;
+  y.shadowColor = night.matches ? 'rgba(0,0,0,.6)' : 'rgba(40,32,24,.34)'; y.shadowBlur = 22 * dpr; y.shadowOffsetY = 8 * dpr;
+  y.fillStyle = '#28231e'; y.beginPath(); y.roundRect(M + gap + 2, M + gap + 2, size - 4, size - 4, rad); y.fill();
+  board.canvas.width = Math.round(cols * cell * dpr); board.canvas.height = Math.round(rows * cell * dpr); board.key = '';
+}
+
+function drawTile(x, { id, s, t }, melt, dots, now) {
+  const { cell } = view, { img, level } = G, { cols } = level, { P } = stamps, A = P + 2;
   let cx = view.x + (t.x + 0.5) * cell; const cy = view.y + (t.y + 0.5) * cell;
   if (G.shake?.s === s) { const q = clamp((now - G.shake.t) / 350); cx += Math.sin(q * 18) * 3 * (1 - q); }
-  const x = cx - size / 2, y = cy - size / 2, sx = (id % level.cols) * S, sy = Math.floor(id / level.cols) * S;
-  const rad = cell * 0.09 * (1 - melt);
-
-  ctx.save();
-  ctx.beginPath(); ctx.roundRect(x, y, size, size, rad);
+  const col = id % cols, row = Math.floor(id / cols), k = (cell / P) * (1 + 0.07 * t.lift + 0.044 * melt);
   if (t.lift > 0.01) {
-    ctx.save(); ctx.shadowColor = `rgba(40,32,24,${0.34 * t.lift})`; ctx.shadowBlur = 22 * view.dpr * t.lift; ctx.shadowOffsetY = 8 * view.dpr * t.lift;
-    ctx.fillStyle = '#888'; ctx.fill(); ctx.restore();
+    const w = shade.canvas.width * k; x.globalAlpha = t.lift; x.drawImage(shade.canvas, cx - w / 2, cy - w / 2, w, w); x.globalAlpha = 1;
   }
-  ctx.clip();
-  ctx.drawImage(img.full, sx, sy, S, S, x, y, size, size);
-  if (melt < 1) { ctx.globalAlpha = FLAT * (1 - melt); ctx.fillStyle = img.flat[id]; ctx.fillRect(x, y, size, size); ctx.globalAlpha = 1; }
-  ctx.restore();
-
-  if (G.fixed.has(s) && melt < 1) {
-    ctx.globalAlpha = (1 - melt) * clamp((now - G.dealAt) / 400 + 0.001);
-    ctx.fillStyle = img.dark[id] ? 'rgba(255,255,255,.5)' : 'rgba(40,32,24,.38)';
-    ctx.beginPath(); ctx.arc(cx, cy, Math.max(2.5, cell * 0.055), 0, 7); ctx.fill();
-    ctx.globalAlpha = 1;
+  x.drawImage(stamps.canvas, col * A, row * A, A, A, cx - (k * A) / 2, cy - (k * A) / 2, k * A, k * A);
+  if (melt > 0) { // the real gradient fades in over the tile and closes the gaps, overlapping slightly so no seams show
+    const S = img.S, w = cell - 2 * (Math.max(1, cell * 0.022) * (1 - melt) - 0.35 * melt);
+    x.globalAlpha = melt; x.drawImage(img.full, col * S, row * S, S, S, cx - w / 2, cy - w / 2, w, w); x.globalAlpha = 1;
+  }
+  if (G.fixed.has(s) && melt < 1 && dots > 0) {
+    x.globalAlpha = (1 - melt) * dots;
+    x.fillStyle = img.dark[id] ? 'rgba(255,255,255,.5)' : 'rgba(40,32,24,.38)';
+    x.beginPath(); x.arc(cx, cy, Math.max(2.5, cell * 0.055), 0, 7); x.fill();
+    x.globalAlpha = 1;
   }
 }
+night.addEventListener('change', () => { if (G) { makeStamps(); wake(); } });
 
 /* ---------- journeys and their puzzle maps ---------- */
 const show = id => { for (const s of ['home', 'map', 'calendar', 'game']) $(s).hidden = s !== id; };
