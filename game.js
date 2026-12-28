@@ -695,9 +695,25 @@ function renderMore() {
   $('simsState').textContent = simsState;
 }
 function openMore() {
-  collect(); if (!link) simsState = '';
+  collect(); pleading(false); if (!link) simsState = '';
   renderMore(); $('more').showModal(); sync();
 }
+/* the reason is checked on the spot and then forgotten */
+const PLEA = 15;
+function pleading(on) {
+  $('pleaForm').hidden = !on; $('pleaOpen').hidden = on;
+  $('plea').value = $('pleaState').textContent = '';
+}
+$('pleaOpen').onclick = () => { pleading(true); $('plea').focus(); $('pleaForm').scrollIntoView({ block: 'nearest' }); };
+$('plea').oninput = () => { $('pleaState').textContent = ''; };
+$('pleaForm').onsubmit = e => {
+  e.preventDefault();
+  if (!goodReason($('plea').value)) { $('pleaState').textContent = 'Give a real reason, at least two words.'; return; }
+  collect();
+  purse = { ...purse, n: purse.n + PLEA }; store.set('drops', purse);
+  $('plea').blur(); pleading(false); renderMore(); showDrops(true); buzz(12);
+  toast(`+${drops(PLEA)}`, 'plea accepted');
+};
 $('linkForm').onsubmit = e => { e.preventDefault(); connect($('code').value); };
 $('unlink').onclick = () => { link = null; store.set('sims', null); doneToday = []; simsState = ''; renderMore(); };
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d || e.target.closest('.close')) d.close(); });

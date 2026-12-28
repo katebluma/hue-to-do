@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="dropFill" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffc24a"/><stop offset=".5" stop-color="#ff6b8b"/><stop offset="1" stop-color="#6a5cff"/></linearGradient></svg>
@@ -96,11 +96,19 @@
     </div>
     <p id="simsState" role="status"></p>
   </section>
+  <button id="pleaOpen" class="pill" aria-expanded="false">Plead for 15 drops</button>
+  <form id="pleaForm" class="sims" hidden>
+    <h3>Plead for 15 drops</h3>
+    <textarea id="plea" rows="3" maxlength="500" aria-label="Your reason" aria-describedby="pleaState" placeholder="I’m sick and really, really need it"></textarea>
+    <button class="pill dark">Plead</button>
+    <p id="pleaState" role="status"></p>
+  </form>
   <button class="pill close">Close</button>
 </dialog>
-<script src="color.js?v=10"></script>
-<script src="levels.js?v=10"></script>
-<script src="dailies.js?v=10"></script>
-<script src="game.js?v=10"></script>
+<script src="color.js?v=11"></script>
+<script src="levels.js?v=11"></script>
+<script src="dailies.js?v=11"></script>
+<script src="plea.js?v=11"></script>
+<script src="game.js?v=11"></script>
 </body>
 </html>
