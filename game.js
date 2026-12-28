@@ -11,7 +11,14 @@ const store = {
   set(k, v) { try { localStorage.setItem('huesort.' + k, JSON.stringify(v)); } catch {} },
 };
 /* every puzzle in one list; progress is saved by puzzle name */
-const LEVELS = JOURNEYS.flatMap((j, ji) => j.levels.map((l, n) => Object.assign(l, { journey: ji, n })));
+const LEVELS = JOURNEYS.flatMap((j, ji) => j.levels.map((l, n) => Object.assign(l, { journey: ji, n, seed: ji * 997 + n * 97 + 11 })));
+/* one extra puzzle for every day of 2027; days are counted like today() below */
+const DAY_ONE = Date.UTC(2027, 0, 1) / 864e5;
+DAILIES.forEach((l, i) => Object.assign(l, { day: DAY_ONE + i, seed: i * 131 + 7001 }));
+const daily = day => DAILIES[day - DAY_ONE];
+const isDaily = level => level.day !== undefined;
+const dateOf = day => new Date(day * 864e5), iso = day => dateOf(day).toISOString().slice(0, 10);
+const say = (day, opts) => dateOf(day).toLocaleDateString('en-GB', { ...opts, timeZone: 'UTC' });
 const FIRST_TEN = ['First Light', 'Lagoon', 'Late Peach', 'Aurora', 'Sherbet', 'Tidepool', 'Hibiscus', 'Northern Sky', 'Opal', 'Prism'];
 const solved = new Set(store.get('solved', []).map(x => (typeof x === 'number' ? FIRST_TEN[x] : x))); // numbers: saves from the first version
 navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clear progress
@@ -89,17 +96,20 @@ function savedBoard(level) {
   const b = store.get('board.' + level.name, null), n = level.cols * level.rows;
   return b && Array.isArray(b.at) && Array.isArray(b.fixed) && new Set(b.at).size === n && b.at.every(t => t >= 0 && t < n) ? b : null;
 }
-const cost = level => (savedBoard(level) ? 0 : solved.has(level.name) ? COST_REPLAY : COST_NEW);
+const cost = level => (savedBoard(level) || level.day === today() ? 0 : isDaily(level) || solved.has(level.name) ? COST_REPLAY : COST_NEW);
+const parent = level => (!isDaily(level) ? JOURNEYS[level.journey].id : level.day === today() ? '' : 'daily');
+const address = level => (isDaily(level) ? 'daily/' + iso(level.day) : `${JOURNEYS[level.journey].id}/${level.n + 1}`);
 function play(level) {
+  if (level.day > today()) return;
   collect();
   const c = cost(level);
   if (c > purse.n) return openMore();
-  if (c) {
-    purse = { ...purse, n: purse.n - c }; store.set('drops', purse); showDrops();
+  if (c) { purse = { ...purse, n: purse.n - c }; store.set('drops', purse); showDrops(); }
+  if (!savedBoard(level)) {
     const fixed = fixedSet(level);
     store.set('board.' + level.name, { at: shuffle(level, fixed), fixed: [...fixed], fresh: true });
   }
-  go(`${JOURNEYS[level.journey].id}/${level.n + 1}`);
+  go(address(level));
   if (c) toast(`−${drops(c)}`, `${purse.n} left`);
 }
 
@@ -162,12 +172,12 @@ function shuffle(level, fixed, rand = Math.random) {
 }
 const fixedSet = level => new Set(level.fixed.map(([r, c]) => r * level.cols + c));
 
-function start(index, fresh = false) {
-  const level = LEVELS[index], n = level.cols * level.rows;
+function start(level, fresh = false) {
+  const n = level.cols * level.rows;
   const ok = !fresh && savedBoard(level), saved = ok, intro = !ok || ok.fresh; // first look: show the sorted colours before they scatter
   const fixed = ok ? new Set(saved.fixed) : fixedSet(level);
   G = {
-    index, level, fixed, at: ok ? saved.at : shuffle(level, fixed),
+    level, fixed, at: ok ? saved.at : shuffle(level, fixed),
     tiles: Array.from({ length: n }, (_, i) => ({ x: i % level.cols, y: Math.floor(i / level.cols), vx: 0, vy: 0, lift: 0, z: 0 })),
     picked: null, drag: null, over: null, cursor: null, rings: [], born: performance.now(),
     dealAt: performance.now() + (calm.matches ? 0 : intro ? 1000 : 350), dealt: false, wonAt: 0, lastSlot: 0, shake: null,
@@ -175,10 +185,10 @@ function start(index, fresh = false) {
   show('game');
   $('game').classList.remove('won');
   $('done').classList.remove('show'); $('done').inert = true;
-  $('title').textContent = `${JOURNEYS[level.journey].name} ${level.n + 1}`;
+  $('title').textContent = isDaily(level) ? say(level.day, { weekday: 'short', day: 'numeric', month: 'long' }) : `${JOURNEYS[level.journey].name} ${level.n + 1}`;
   $('doneName').textContent = level.name;
-  const after = level.n < 24 && LEVELS[index + 1];
-  $('next').replaceChildren(after ? 'Next' : 'Finish journey');
+  const after = following(level);
+  $('next').replaceChildren(after ? 'Next' : isDaily(level) ? 'Calendar' : 'Finish journey');
   if (after && cost(after)) $('next').append(price(cost(after)));
   $('live').textContent = '';
   layout();
@@ -187,6 +197,7 @@ function start(index, fresh = false) {
   if (intro) save();
   wake();
 }
+const following = level => (level.n < 24 ? JOURNEYS[level.journey].levels[level.n + 1] : null); // dailies have no next
 const save = () => store.set('board.' + G.level.name, { at: G.at, fixed: [...G.fixed] });
 
 function layout() {
@@ -443,7 +454,7 @@ function drawTile({ id, s, t }, melt, now) {
 }
 
 /* ---------- journeys and their puzzle maps ---------- */
-const show = id => { for (const s of ['home', 'map', 'game']) $(s).hidden = s !== id; };
+const show = id => { for (const s of ['home', 'map', 'calendar', 'game']) $(s).hidden = s !== id; };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const seeded = seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const paints = {};
@@ -457,13 +468,14 @@ function draws(list) {
   go();
 }
 
+const tilesNow = level => savedBoard(level)?.at || shuffle(level, fixedSet(level), seeded(level.seed));
+
 /* unsolved puzzles are loose tiles, solved ones are smooth */
 function thumb(cv, level) {
   const { cols, rows } = level, W = (cv.width = 240), H = (cv.height = 300), x = cv.getContext('2d'), img = small(level);
   x.imageSmoothingQuality = 'high';
   if (solved.has(level.name)) return x.drawImage(img.full, 0, 0, W, H);
-  const saved = store.get('board.' + level.name, null);
-  const at = saved?.at?.length === cols * rows ? saved.at : shuffle(level, fixedSet(level), seeded(level.journey * 997 + level.n * 97 + 11));
+  const at = tilesNow(level);
   const cw = W / cols, ch = H / rows, g = Math.min(2.5, cw * 0.05);
   at.forEach((id, s) => {
     x.fillStyle = img.flat[id]; x.beginPath();
@@ -506,8 +518,9 @@ function cover(cv, ji) {
 const doneIn = j => j.levels.filter(l => solved.has(l.name)).length;
 
 function home() {
-  G = null; show('home');
-  const work = [];
+  G = null; month = null; show('home');
+  const work = [() => dailyCard()];
+  dailyText();
   $('journeys').replaceChildren(...JOURNEYS.map((j, ji) => {
     const li = el('li'), b = el('button'), cv = el('canvas');
     b.append(cv, el('strong', '', j.name), el('span', '', `${doneIn(j)} of 25`));
@@ -525,43 +538,115 @@ function map(ji) {
     const li = el('li'), b = el('button', l === next ? 'next' : ''), cv = el('canvas'), done = solved.has(l.name);
     b.setAttribute('aria-label', `${i + 1}${done ? ', solved, ' + l.name : ''}`);
     if (done) b.title = l.name;
-    b.append(cv, el('span', '', i + 1)); b.onclick = () => (savedBoard(l) ? play(l) : openPlay(l)); li.append(b); work.push(() => thumb(cv, l));
+    b.append(cv, el('span', '', i + 1)); b.onclick = () => choose(l); li.append(b); work.push(() => thumb(cv, l));
     return li;
   }));
   scrollTo(0, 0); draws(work);
 }
 
-/* addresses: #sugar-coast is a journey, #sugar-coast/7 a puzzle, so the browser's back button works */
+/* ---------- daily hues: one a day in 2027. Today's is free, past days cost a drop ---------- */
+let shownDay = 0, month = null, ticking = 0;
+const lastDay = () => Math.min(today(), DAY_ONE + DAILIES.length - 1);
+
+/* the card is the puzzle lying on its side, cut to four rows */
+function dailyCard() {
+  const level = daily(Math.max(today(), DAY_ONE)), cv = $('dailyArt');
+  if (!level) return;
+  const { cols, rows } = level, W = (cv.width = 1000), H = (cv.height = Math.round((W / rows) * 4)), x = cv.getContext('2d'), img = small(level);
+  x.imageSmoothingQuality = 'high'; x.transform(0, 1, 1, 0, 0, 0);
+  if (solved.has(level.name)) return x.drawImage(img.full, 0, 0, H, W);
+  const at = tilesNow(level), t = W / rows, g = t * 0.035;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < 4; c++) {
+    x.fillStyle = img.flat[at[r * cols + c]]; x.beginPath(); x.roundRect(c * t + g, r * t + g, t - 2 * g, t - 2 * g, t * 0.14); x.fill();
+  }
+}
+function dailyText() {
+  shownDay = today(); clearInterval(ticking);
+  const level = daily(shownDay), early = shownDay < DAY_ONE, done = level && solved.has(level.name), saved = level && savedBoard(level);
+  $('dailyDate').textContent = early ? 'A new gradient every day of 2027' : level ? say(shownDay, { weekday: 'long', day: 'numeric', month: 'long' }) : 'That was 2027';
+  $('toCalendar').hidden = early;
+  $('dailyPlay').hidden = !early && !level;
+  $('dailyPlay').disabled = early; $('dailyPlay').classList.toggle('early', early);
+  $('dailyState').textContent = early ? '' : done && !saved ? level.name : saved && !saved.fresh ? 'Continue' : 'Play';
+  $('dailyPlay').setAttribute('aria-label', early ? 'Opens on 1 January 2027' : `Daily hue, ${$('dailyState').textContent}`);
+  if (early) { countdown(); ticking = setInterval(countdown, 1000); }
+}
+function countdown() {
+  const s = Math.max(0, Math.ceil((new Date(2027, 0, 1) - new Date()) / 1000));
+  if (!s) { clearInterval(ticking); return freshen(); }
+  $('dailyState').replaceChildren(...[[Math.floor(s / 86400), 'days'], [Math.floor(s / 3600) % 24, 'hours'], [Math.floor(s / 60) % 60, 'min'], [s % 60, 'sec']].map(([n, unit]) => {
+    const e = el('span', '', unit === 'days' && n === 1 ? 'day' : unit === 'hours' && n === 1 ? 'hour' : unit); e.prepend(el('b', '', n)); return e;
+  }));
+}
+/* a page left open past midnight moves on to the new day by itself */
+function freshen() { if (!G && today() !== shownDay) route(); }
+
+function calendar() {
+  G = null; shownDay = today(); show('calendar');
+  const end = dateOf(lastDay()), last = end.getUTCMonth();
+  month ??= last;
+  const first = Date.UTC(2027, month, 1) / 864e5, days = new Date(Date.UTC(2027, month + 1, 0)).getUTCDate(), work = [];
+  $('calendarCount').textContent = `${DAILIES.filter(l => solved.has(l.name)).length} solved in 2027`;
+  $('monthName').textContent = say(first, { month: 'long' });
+  $('monthBack').disabled = month === 0; $('monthOn').disabled = month >= last;
+  $('days').replaceChildren(...Array.from({ length: days }, (_, i) => {
+    const l = daily(first + i), li = el('li');
+    if (!i) li.style.gridColumnStart = ((dateOf(first).getUTCDay() + 6) % 7) + 1; // weeks start on Monday
+    if (l.day > shownDay) { li.append(el('i'), el('span', '', i + 1)); return li; }
+    const b = el('button', l.day === shownDay ? 'next' : ''), cv = el('canvas'), done = solved.has(l.name);
+    b.setAttribute('aria-label', say(l.day, { day: 'numeric', month: 'long' }) + (done ? ', solved, ' + l.name : ''));
+    b.append(cv, el('span', '', i + 1)); b.onclick = () => choose(l); li.append(b); work.push(() => thumb(cv, l));
+    return li;
+  }));
+  scrollTo(0, 0); draws(work);
+}
+const turn = by => { month += by; calendar(); };
+
+/* addresses: #daily is the calendar, #daily/2027-03-14 a day; #sugar-coast is a journey, #sugar-coast/7 a puzzle, so the browser's back button works */
 const go = where => { location.hash = where; };
 function route() {
   const [id, n] = location.hash.slice(1).split('/'), ji = JOURNEYS.findIndex(j => j.id === id);
   jobs = []; collect();
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  clearInterval(ticking);
+  if (id === 'daily' && today() >= DAY_ONE) {
+    const level = n && daily(Date.parse(n) / 864e5);
+    if (!level || level.day > today()) return calendar();
+    month = dateOf(level.day).getUTCMonth();
+    return savedBoard(level) ? start(level) : location.replace('#' + parent(level));
+  }
   if (ji < 0) return home();
-  if (!(+n >= 1 && +n <= 25)) return map(ji);
-  if (savedBoard(LEVELS[ji * 25 + +n - 1])) return start(ji * 25 + +n - 1);
+  const level = JOURNEYS[ji].levels[n - 1];
+  if (!level) return map(ji);
+  if (savedBoard(level)) return start(level);
   location.replace('#' + id); // not paid for yet, or already solved: back to the journey
 }
 addEventListener('hashchange', route);
 
 $('mapBack').onclick = () => go('');
-$('leave').onclick = $('back').onclick = () => go(JOURNEYS[G.level.journey].id);
-$('restart').onclick = () => { if (canPlay()) start(G.index, true), save(); };
+$('leave').onclick = $('back').onclick = () => go(parent(G.level));
+$('calendarBack').onclick = () => go('');
+$('toCalendar').onclick = () => go('daily');
+$('dailyPlay').onclick = () => { const l = daily(today()); if (l) choose(l); };
+$('monthBack').onclick = () => turn(-1); $('monthOn').onclick = () => turn(1);
+$('restart').onclick = () => { if (canPlay()) start(G.level, true), save(); };
 $('hint').onclick = hint;
-$('next').onclick = () => { if (G.level.n === 24) go(JOURNEYS[G.level.journey].id); else play(LEVELS[G.index + 1]); };
+$('next').onclick = () => { const l = following(G.level); if (l) play(l); else go(isDaily(G.level) ? 'daily' : parent(G.level)); };
 
 /* ---------- pop-ups ---------- */
 const DROP = '<svg class="drop" viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#dropFill)" stroke="none" d="M12 2.2c3.6 4.4 7 8.3 7 12.3a7 7 0 0 1-14 0c0-4 3.4-7.9 7-12.3z"/></svg>';
 function price(n) { const e = el('span', 'price'); e.innerHTML = DROP; e.append(n); e.setAttribute('aria-label', drops(n)); return e; }
 document.querySelectorAll('.purse').forEach(b => { b.innerHTML = DROP + '<b></b>'; b.onclick = () => openMore(); });
 
+/* a puzzle already paid for opens at once, and so does today's */
+const choose = level => (savedBoard(level) || (level.day === today() && !solved.has(level.name)) ? play(level) : openPlay(level));
 function openPlay(level) {
   collect();
   const c = cost(level), again = solved.has(level.name), enough = purse.n >= c;
   thumb($('playArt'), level);
-  $('playTitle').textContent = again ? level.name : `${JOURNEYS[level.journey].name} ${level.n + 1}`;
+  $('playTitle').textContent = again ? level.name : isDaily(level) ? say(level.day, { day: 'numeric', month: 'long' }) : `${JOURNEYS[level.journey].name} ${level.n + 1}`;
   $('playInfo').textContent = enough ? `${level.cols * level.rows} tiles` : `You need ${drops(c)} and have ${purse.n}.`;
-  $('playGo').replaceChildren(...(enough ? [again ? 'Play again' : 'Play', price(c)] : ['Get more drops']));
+  $('playGo').replaceChildren(...(enough ? [again ? 'Play again' : 'Play', ...(c ? [price(c)] : [])] : ['Get more drops']));
   $('playGo').onclick = () => { $('play').close(); if (enough) play(level); else openMore(); };
   $('play').showModal();
 }
@@ -581,8 +666,8 @@ function openMore() {
 $('linkForm').onsubmit = e => { e.preventDefault(); connect($('code').value); };
 $('unlink').onclick = () => { link = null; store.set('sims', null); doneToday = []; simsState = ''; renderMore(); };
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d || e.target.closest('.close')) d.close(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { collect(); sync(); } });
-setInterval(() => { collect(); renderMore(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { collect(); freshen(); sync(); } });
+setInterval(() => { collect(); freshen(); renderMore(); }, 60000);
 
 route();
 sync();

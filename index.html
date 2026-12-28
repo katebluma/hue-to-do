@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="dropFill" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffc24a"/><stop offset=".5" stop-color="#ff6b8b"/><stop offset="1" stop-color="#6a5cff"/></linearGradient></svg>
@@ -25,6 +25,10 @@
     <h1>Hue To Do</h1>
     <button class="purse"></button>
   </header>
+  <section id="daily" aria-labelledby="dailyTitle">
+    <header><div><h2 id="dailyTitle">Daily hue</h2><p id="dailyDate"></p></div><button id="toCalendar" class="pill" hidden>Past days</button></header>
+    <button id="dailyPlay"><canvas id="dailyArt" width="1000" height="400"></canvas><span id="dailyState"></span></button>
+  </section>
   <ol id="journeys"></ol>
 </main>
 
@@ -37,18 +41,29 @@
   <ol id="levels"></ol>
 </section>
 
+<section id="calendar" hidden aria-labelledby="calendarTitle">
+  <header class="map-head">
+    <button id="calendarBack" class="icon" aria-label="Home"><svg viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
+    <div><h2 id="calendarTitle">Daily hues</h2><span id="calendarCount"></span></div>
+    <button class="purse"></button>
+  </header>
+  <div class="month"><button id="monthBack" class="icon" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button><h3 id="monthName" aria-live="polite"></h3><button id="monthOn" class="icon" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></button></div>
+  <div class="week" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+  <ol id="days"></ol>
+</section>
+
 <section id="game" hidden aria-label="Puzzle">
   <canvas id="board" tabindex="0" role="application" aria-label="Colour tiles. Arrow keys move, space picks up and places."></canvas>
   <label id="pad" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
   <label id="tick" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
   <header class="bar">
-    <button id="back" class="icon" aria-label="Back to journey"><svg viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
+    <button id="back" class="icon" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
     <h2 id="title"></h2>
     <button id="restart" class="icon" aria-label="Shuffle again"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.5v4h4"/></svg></button>
   </header>
   <footer class="foot"><button id="hint" class="pill">Hint</button></footer>
   <div class="done" id="done" inert>
-    <button id="leave" class="icon" aria-label="Back to journey"><svg viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
+    <button id="leave" class="icon" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
     <span id="doneName"></span>
     <button id="next" class="pill dark">Next</button>
   </div>
@@ -82,8 +97,9 @@
   </section>
   <button class="pill close">Close</button>
 </dialog>
-<script src="color.js?v=7"></script>
-<script src="levels.js?v=7"></script>
-<script src="game.js?v=7"></script>
+<script src="color.js?v=8"></script>
+<script src="levels.js?v=8"></script>
+<script src="dailies.js?v=8"></script>
+<script src="game.js?v=8"></script>
 </body>
 </html>
