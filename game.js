@@ -15,46 +15,6 @@ const LEVELS = JOURNEYS.flatMap((j, ji) => j.levels.map((l, n) => Object.assign(
 const FIRST_TEN = ['First Light', 'Lagoon', 'Late Peach', 'Aurora', 'Sherbet', 'Tidepool', 'Hibiscus', 'Northern Sky', 'Opal', 'Prism'];
 const solved = new Set(store.get('solved', []).map(x => (typeof x === 'number' ? FIRST_TEN[x] : x))); // numbers: saves from the first version
 navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clear progress
-let soundOn = store.get('sound', true);
-
-/* ---------- sound: soft plucks, climbing as more tiles land ---------- */
-let audio, out;
-const SCALE = [0, 2, 4, 7, 9];
-const note = step => 294 * 2 ** ((SCALE[step % 5] + 12 * Math.floor(step / 5)) / 12);
-/* "playback" makes iPhones play sound even with the silent switch on */
-const session = type => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {} };
-function wakeAudio() {
-  if (!soundOn) return;
-  try {
-    if (!audio || audio.state === 'closed') {
-      session('playback');
-      audio = new (window.AudioContext || window.webkitAudioContext)();
-      out = audio.createDynamicsCompressor(); // keeps the louder mix from distorting
-      const gain = audio.createGain(); gain.gain.value = 2.4;
-      gain.connect(out).connect(audio.destination); out = gain;
-    }
-    if (audio.state !== 'running') audio.resume()?.catch?.(() => {}); // also after a call or app switch
-  } catch {}
-}
-/* phones only allow sound to start from a finished tap */
-for (const e of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(e, wakeAudio, { capture: true, passive: true });
-
-function pluck(freq, { vol = 0.12, len = 0.5, delay = 0 } = {}) {
-  if (!soundOn) return;
-  wakeAudio();
-  try {
-    const t = audio.currentTime + delay, g = audio.createGain();
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(vol, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    g.connect(out);
-    [[1, 1], [2, 0.3]].forEach(([mul, amt]) => {
-      const o = audio.createOscillator(), a = audio.createGain();
-      o.frequency.value = freq * mul; a.gain.value = amt;
-      o.connect(a).connect(g); o.start(t); o.stop(t + len);
-    });
-  } catch {}
-}
 
 /* ---------- haptics ----------
    Android: the vibration API. iPhone has none for websites, but its native on/off switch ticks when toggled.
@@ -166,8 +126,7 @@ function swap(a, b, tapped = false) {
     hit = true; G.rings.push({ s, t: performance.now() + 130 });
   }
   const right = countRight(), n = G.at.length;
-  if (hit) { pluck(note(3 + Math.round(12 * right / n)), { vol: 0.13, len: 0.8, delay: 0.08 }); buzz(right === n ? [25, 70, 25, 70, 45] : 28, tapped); }
-  else { pluck(note(1), { vol: 0.1, len: 0.3 }); buzz(14, tapped); }
+  buzz(right === n ? [25, 70, 25, 70, 45] : hit ? 28 : 14, tapped);
   if (right === n) win(); else { save(); if (hit && !before) $('live').textContent = `${right} of ${n} in place`; }
   wake();
 }
@@ -179,7 +138,6 @@ function win() {
   store.set('board.' + G.level.name, null);
   $('game').classList.add('won');
   $('live').textContent = `Solved. ${G.level.name}.`;
-  [0, 2, 4, 5, 7, 9, 10].forEach((s, i) => pluck(note(s + 2), { vol: 0.09, len: 2.4, delay: 0.45 + i * 0.13 }));
 }
 
 function hint() {
@@ -203,7 +161,7 @@ const canPlay = () => G && G.dealt && !G.wonAt;
 function press(s) { // tap or keyboard: pick one tile, then another
   if (s === null) { G.picked = null; return; }
   if (G.fixed.has(s)) { G.shake = { s, t: performance.now() }; return; }
-  if (G.picked === null) { G.picked = s; pluck(note(5), { vol: 0.08, len: 0.2 }); buzz(10, true); }
+  if (G.picked === null) { G.picked = s; buzz(10, true); }
   else { const a = G.picked; G.picked = null; swap(a, s, true); }
 }
 
@@ -225,7 +183,7 @@ pad.addEventListener('pointermove', e => {
   d.x = e.clientX; d.y = e.clientY;
   if (!d.moved && Math.hypot(d.x - d.x0, d.y - d.y0) > 7) {
     d.moved = true; G.picked = null; pad.style.cursor = 'grabbing';
-    pluck(note(5), { vol: 0.08, len: 0.2 }); buzz(10);
+    buzz(10);
   }
   if (d.moved) { const s = slotAt(d.x, d.y); G.over = s !== null && s !== d.s && !G.fixed.has(s) ? s : null; }
   wake();
@@ -499,10 +457,4 @@ $('back').onclick = () => go(JOURNEYS[G.level.journey].id);
 $('restart').onclick = () => { if (canPlay()) start(G.index, true), save(); };
 $('hint').onclick = hint;
 $('next').onclick = () => { const { journey, n } = G.level, id = JOURNEYS[journey].id; go(n === 24 ? id : `${id}/${n + 2}`); };
-$('sound').onclick = () => {
-  soundOn = !soundOn; store.set('sound', soundOn);
-  $('sound').setAttribute('aria-pressed', soundOn);
-  if (soundOn) { session('playback'); pluck(note(7)); } else { audio?.suspend(); session('auto'); }
-};
-$('sound').setAttribute('aria-pressed', soundOn);
 route();
