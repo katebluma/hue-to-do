@@ -100,6 +100,7 @@ function play(level) {
     store.set('board.' + level.name, { at: shuffle(level, fixed), fixed: [...fixed], fresh: true });
   }
   go(`${JOURNEYS[level.journey].id}/${level.n + 1}`);
+  if (c) toast(`−${drops(c)}`, `${purse.n} left`);
 }
 
 /* ---------- haptics ----------
@@ -567,7 +568,8 @@ function openPlay(level) {
 function renderMore() {
   const now = new Date(), left = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 6e4), h = Math.floor(left / 60);
   $('moreTitle').textContent = `You have ${drops(purse.n)}`;
-  $('moreInfo').textContent = `${DAILY} new drops arrive in ${h ? h + '\u00a0h\u00a0' : ''}${left % 60}\u00a0min. Unused drops are kept.`;
+  $('moreInfo').textContent = `${DAILY} new drops in`;
+  $('countdown').textContent = `${h ? h + ' h ' : ''}${left % 60} min`;
   $('linkForm').hidden = !!link; $('linked').hidden = !link;
   $('today').textContent = doneToday.length ? `Done today: ${doneToday.join(', ')}` : simsState ? '' : 'Nothing crossed off yet today.';
   $('simsState').textContent = simsState;
@@ -581,7 +583,7 @@ $('unlink').onclick = () => { link = null; store.set('sims', null); doneToday = 
 $('getMore').onclick = openMore;
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d || e.target.closest('.close')) d.close(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { collect(); sync(); } });
-setInterval(collect, 60000);
+setInterval(() => { collect(); renderMore(); }, 60000);
 
 route();
 sync();

@@ -62,13 +62,11 @@ dialog h2 { font-size: 23px; line-height: 1.2; }
 dialog p { margin: 6px 0 20px; color: var(--soft); text-wrap: balance; }
 dialog .pill { display: block; width: 100%; }
 dialog .pill + .pill { margin-top: 8px; background: none; }
-dl { margin: 0 0 22px; text-align: left; }
-dl div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; }
-dl div + div { border-top: 1px solid #ebe3d6; }
-dd { margin: 0; font-weight: 600; }
 
 dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
-dialog h2 { outline: none; }
+dialog h2:focus, dialog h2:focus-visible { outline: none; }
+#moreInfo { margin: 10px 0 0; }
+#countdown { width: fit-content; margin: 0 auto 20px; background: linear-gradient(95deg, #e8590c, #d6336c 45%, #6a4dff); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 34px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .sims { margin: 0 0 14px; padding: 18px 16px; border-radius: 20px; background: #f1ebe0; }
 .sims h3 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.25; }
 .sims p { margin: 6px 0 0; font-size: 15px; line-height: 1.4; }
