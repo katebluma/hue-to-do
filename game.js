@@ -473,7 +473,7 @@ function thumb(cv, level) {
 
 /* a journey's cover is one gradient in 25 tiles. Neighbouring solved tiles join into a single block:
    every tile keeps its size and place, only the gap between them fills in. */
-const COVERS = ['Late Peach', 'Sherbet', 'Hibiscus', 'Northern Sky'];
+const COVERS = ['Late Peach', 'Sherbet', 'Hibiscus', 'Northern Sky', 'Quasar', 'Encore'];
 function cover(cv, ji) {
   const W = (cv.width = cv.height = 520), x = cv.getContext('2d'), gap = 20, t = (W - 4 * gap) / 5, step = t + gap, R = 20;
   const { full } = small(LEVELS.find(l => l.name === COVERS[ji])), levels = JOURNEYS[ji].levels;
@@ -580,7 +580,6 @@ function openMore() {
 }
 $('linkForm').onsubmit = e => { e.preventDefault(); connect($('code').value); };
 $('unlink').onclick = () => { link = null; store.set('sims', null); doneToday = []; simsState = ''; renderMore(); };
-$('getMore').onclick = openMore;
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d || e.target.closest('.close')) d.close(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { collect(); sync(); } });
 setInterval(() => { collect(); renderMore(); }, 60000);

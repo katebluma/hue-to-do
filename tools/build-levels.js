@@ -116,6 +116,60 @@ Event Horizon|ff9f4f ff3f90 3a60f0 08082a
 Constellation|f0e0ff 5f80ff ff90a0 10104a
 Deep Field|8ff0e0 4060f0 ff6fa0 140a40
 Hue To Done|ff5f5f ffe050 5a30e0 20d0c0` },
+  { id: 'strange-orbit', name: 'Strange Orbit', from: 92, to: 225, floor: 0.0205, warp: [0.06, 0.11], mesh: [[4,4],[4,4],[4,5]],
+    grids: [[7,8,4],[7,9,6],[7,10,6],[8,10,6],[8,11,3]], list: `
+Pink Moon|ffd0e8 ff70b0 70c0f0 2a1a70
+Rocket Pop|ff5060 fff0e0 4080ff 201a70
+Saturn Swirl|ffe0a0 ff8050 b070e0 2a2070
+Little Green Men|d0ff80 20b080 60d0f0 3a1a80
+Zero Gravity|c0f0ff 6070f0 ffa0c0 501a80
+Stardust|fff0c0 ffa0c0 80a0ff 3a2090
+Mars Motel|ffb080 e03050 ffd060 601a70
+Jupiter Jam|ffc070 f05070 7050d0 1a2a70
+Tractor Beam|a0ffd0 30a0e0 f060c0 2a1070
+Cosmic Latte|fff0d8 ffb070 e070a0 3a2a80
+Space Junk|80e0e0 ff8060 6050e0 1a1a60
+Blue Giant|c0f0ff 3080f0 a060f0 101a60
+Lost Signal|ff80c0 4050e0 60e0c0 201050
+Ice Moon|e0fff8 60c0e0 a090ff 202a80
+Wormhole|ff60a0 5020b0 40d0e0 0a1a50
+Supernova|fff080 ff5040 e040c0 201a80
+Plasma|ff70e0 6030f0 40e0d0 1a1060
+Alien Fruit|e0ff70 ff5090 30b0b0 401080
+Ring Road|ffd080 e05080 50b0e0 2a1a70
+Astronaut Dreams|b0d0ff ff90b0 5060e0 ffd080
+Perihelion|ffe860 ff6040 9040d0 102070
+Quasar|60f0f0 4040e0 ff50a0 1a0a50
+Dwarf Planet|ffb0a0 9040c0 50d0b0 1a2060
+Gravity Well|a0e0ff 5030d0 ff70b0 100a48
+Far Side|f0c0ff 4060e0 ff7070 0a1450` },
+  { id: 'second-sun', name: 'Second Sun', from: 118, to: 275, floor: 0.02, warp: [0.07, 0.12], mesh: [[4,4],[4,5],[4,5]],
+    grids: [[7,9,3],[7,10,5],[8,10,8],[8,11,5],[8,12,4]], list: `
+First Alarm|ffe880 ff7060 90d0ff 6040c0
+Peach Horizon|fff0c0 ff9060 f080b0 4040b0
+Morning Glory|d0e0ff 7060f0 ff90c0 ffd070
+Hot Air Balloon|ff6050 ffe060 40b0f0 7030b0
+Solar Flare|fff070 ff4030 ff80d0 501a90
+Gold Rush|fff080 ffa030 f06090 5030a0
+Tangerine Sky|ffb040 ff5060 a0d0ff 4030b0
+Rainbow Trout|ffa0b0 60d0c0 ffe080 4050d0
+Mirage|ffe0b0 40c0d0 ff70a0 3030a0
+Desert Bloom|ffd090 ff4080 60c0a0 5020a0
+Phoenix|ffe050 ff3040 b030b0 201a80
+Sun Shower|fff880 50d0d0 ff80a0 3040c0
+Birds of Paradise|ff8030 20b0c0 ffe060 5a20a0
+Heatwave|ffe070 ff5030 ff60c0 3a1a90
+Stained Glass|ff4070 ffd050 30a0e0 4a20b0
+Honeycomb Light|fff090 ffa840 ff80a0 4060d0
+Watercolour|c0f0e0 ff90b0 80a0ff ffe080
+Kaleidoscope|40e0c0 ff50a0 ffd850 4030e0
+Festival|ff50b0 ffe050 30c0b0 5020d0
+Long Weekend|80e0ff ffd070 ff6080 4a30c0
+Fire Opal|ff7040 ffe0c0 40d0c0 8020b0
+Golden Ratio|fff0a0 ff8040 50b0e0 6020a0
+Carnival Glass|60f0b0 4070f0 ff60a0 ffd060
+Everything Bagel|ffe8a0 f05080 40b0d0 3a20a0
+Encore|ff6060 ffe860 20c8d0 6a20d0` },
 ];
 
 const rng = s => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -213,9 +267,9 @@ function buildPack(pack) {
 if (!isMainThread) parentPort.postMessage(buildPack(PLAN[workerData]));
 else Promise.all(PLAN.map((_, i) => new Promise((ok, no) => new Worker(__filename, { workerData: i }).on('message', ok).on('error', no)))).then(out => {
 const names = out.flatMap(p => p.levels.map(x => x.l.name));
-if (new Set(names).size !== 100) throw Error('names must be 100 unique');
+if (new Set(names).size !== PLAN.length * 25) throw Error('names must be unique');
 fs.writeFileSync(path.join(__dirname, '../levels.js'),
-  `/* 4 journeys of 25 puzzles, easiest first. Made by tools/build-levels.js.
+  `/* ${PLAN.length} journeys of 25 puzzles, easiest first. Made by tools/build-levels.js.
    colors: control colours, rows top to bottom. warp/bend: how the gradient curves. fixed: [row, col] tiles that never move. */
 const JOURNEYS = [\n` + out.map(p => `  { id: '${p.id}', name: '${p.name}', levels: [\n` + p.levels.map(x => '    ' + JSON.stringify(x.l)).join(',\n') + '\n  ] }').join(',\n') + '\n];\n');
 out.forEach(p => p.levels.forEach(({ l, m }, i) => console.log(`${p.name} ${i + 1} ${l.name}: ${l.cols}x${l.rows}=${l.cols * l.rows} loose ${m.loose} hard ${m.hard.toFixed(1)} min ${m.min.toFixed(3)}${m.min < 0.0195 ? '  <-- LOOKALIKE' : ''}`)));
