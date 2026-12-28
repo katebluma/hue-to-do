@@ -1,0 +1,459 @@
+const $ = id => document.getElementById(id);
+const canvas = $('board'), ctx = canvas.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const easeOut = t => 1 - (1 - t) ** 3;
+
+/* ---------- saved progress ---------- */
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('huesort.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('huesort.' + k, JSON.stringify(v)); } catch {} },
+};
+/* every puzzle in one list; progress is saved by puzzle name */
+const LEVELS = JOURNEYS.flatMap((j, ji) => j.levels.map((l, n) => Object.assign(l, { journey: ji, n })));
+const FIRST_TEN = ['First Light', 'Lagoon', 'Late Peach', 'Aurora', 'Sherbet', 'Tidepool', 'Hibiscus', 'Northern Sky', 'Opal', 'Prism'];
+const solved = new Set(store.get('solved', []).map(x => (typeof x === 'number' ? FIRST_TEN[x] : x))); // numbers: saves from the first version
+navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clear progress
+let soundOn = store.get('sound', true);
+
+/* ---------- sound: soft plucks, climbing as more tiles land ---------- */
+let audio;
+const SCALE = [0, 2, 4, 7, 9];
+const note = step => 220 * 2 ** ((SCALE[step % 5] + 12 * Math.floor(step / 5)) / 12);
+function pluck(freq, { vol = 0.12, len = 0.5, delay = 0 } = {}) {
+  if (!soundOn) return;
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    const t = audio.currentTime + delay, g = audio.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    g.connect(audio.destination);
+    [[1, 1], [2, 0.22]].forEach(([mul, amt]) => {
+      const o = audio.createOscillator(), a = audio.createGain();
+      o.frequency.value = freq * mul; a.gain.value = amt;
+      o.connect(a).connect(g); o.start(t); o.stop(t + len);
+    });
+  } catch {}
+}
+const buzz = ms => { try { navigator.vibrate?.(ms); } catch {} };
+
+/* ---------- gradient images ---------- */
+/* The finished gradient, S pixels per tile. */
+function paint(level, S) {
+  const W = level.cols * S, H = level.rows * S;
+  const full = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const x2 = full.getContext('2d'), img = x2.createImageData(W, H), d = img.data;
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+    const c = labToRgb(sampleLab(level, (x + 0.5) / W, (y + 0.5) / H)), n = Math.random() - 0.5; // noise hides banding
+    d[i] = c[0] + n; d[i + 1] = c[1] + n; d[i + 2] = c[2] + n; d[i + 3] = 255;
+  }
+  x2.putImageData(img, 0, 0);
+  /* each tile's own flat colour: laid over the gradient during play so tiles read as boxes */
+  const labs = Array.from({ length: level.cols * level.rows }, (_, i) =>
+    sampleLab(level, ((i % level.cols) + 0.5) / level.cols, (Math.floor(i / level.cols) + 0.5) / level.rows));
+  return { full, S, dark: labs.map(l => l[0] < 0.5), flat: labs.map(l => `rgb(${labToRgb(l).map(Math.round)})`) };
+}
+const FLAT = 0.6;
+
+/* low-res frame of the drifting gradient, stretched over the screen after a win */
+const drift = Object.assign(document.createElement('canvas'), { width: 48, height: 72 });
+const driftCtx = drift.getContext('2d'), driftData = driftCtx.createImageData(48, 72);
+function paintDrift(level, time) {
+  const { width: W, height: H } = drift, d = driftData.data;
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+    const c = labToRgb(sampleLab(level, x / (W - 1), y / (H - 1), time));
+    d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
+  }
+  driftCtx.putImageData(driftData, 0, 0);
+}
+
+/* ---------- board state ---------- */
+let G = null; // current game
+let view = { w: 0, h: 0, dpr: 1, cell: 0, x: 0, y: 0 };
+
+const slotOf = (r, c) => r * G.level.cols + c;
+const rowCol = s => [Math.floor(s / G.level.cols), s % G.level.cols];
+const countRight = () => G.at.reduce((n, t, s) => n + (t === s), 0);
+
+function shuffle(level, fixed, rand = Math.random) {
+  const at = Array.from({ length: level.cols * level.rows }, (_, i) => i);
+  const free = at.filter(i => !fixed.has(i));
+  // Sattolo's shuffle: every loose tile is guaranteed to leave its place
+  const mix = [...free];
+  for (let i = mix.length - 1; i > 0; i--) { const j = Math.floor(rand() * i); [mix[i], mix[j]] = [mix[j], mix[i]]; }
+  free.forEach((s, i) => { at[s] = mix[i]; });
+  return at;
+}
+const fixedSet = level => new Set(level.fixed.map(([r, c]) => r * level.cols + c));
+
+function start(index, fresh = false) {
+  const level = LEVELS[index], n = level.cols * level.rows;
+  const saved = !fresh && store.get('board.' + level.name, null);
+  const ok = saved && Array.isArray(saved.at) && new Set(saved.at).size === n && saved.at.every(t => t >= 0 && t < n);
+  const fixed = ok ? new Set(saved.fixed) : fixedSet(level);
+  G = {
+    index, level, fixed, at: ok ? saved.at : shuffle(level, fixed),
+    tiles: Array.from({ length: n }, (_, i) => ({ x: i % level.cols, y: Math.floor(i / level.cols), vx: 0, vy: 0, lift: 0, z: 0 })),
+    picked: null, drag: null, over: null, cursor: null, rings: [], born: performance.now(),
+    dealAt: performance.now() + (calm.matches ? 0 : ok ? 350 : 1000), dealt: false, wonAt: 0, lastSlot: 0, shake: null,
+  };
+  show('game');
+  $('game').classList.remove('won');
+  $('done').classList.remove('show'); $('done').inert = true;
+  $('title').textContent = `${JOURNEYS[level.journey].name} ${level.n + 1}`;
+  $('doneName').textContent = level.name;
+  $('next').textContent = level.n === 24 ? 'Finish journey' : 'Next';
+  $('live').textContent = '';
+  layout();
+  const S = Math.floor(clamp(Math.sqrt(150000 / n), 24, view.cell * view.dpr + 24));
+  G.img = paint(level, S);
+  if (!saved) save();
+  wake();
+}
+const save = () => store.set('board.' + G.level.name, { at: G.at, fixed: [...G.fixed] });
+
+function layout() {
+  const box = $('game').getBoundingClientRect();
+  view.dpr = Math.min(3, window.devicePixelRatio || 1);
+  view.w = box.width; view.h = box.height;
+  canvas.width = Math.round(box.width * view.dpr); canvas.height = Math.round(box.height * view.dpr);
+  if (!G) return;
+  const { cols, rows } = G.level, top = 76, bottom = 100;
+  view.cell = Math.floor(Math.min(Math.min(view.w - 28, 620) / cols, (view.h - top - bottom) / rows, 110));
+  view.x = Math.round((view.w - view.cell * cols) / 2);
+  view.y = Math.round(top + (view.h - top - bottom - view.cell * rows) / 2);
+}
+addEventListener('resize', () => { if (G) { layout(); wake(); } });
+
+/* ---------- moves ---------- */
+function swap(a, b) {
+  if (a === b) return;
+  const before = G.at[a] === a || G.at[b] === b;
+  [G.at[a], G.at[b]] = [G.at[b], G.at[a]];
+  G.lastSlot = b;
+  G.tiles[G.at[a]].z = 1; G.tiles[G.at[b]].z = 2;
+  let hit = false;
+  for (const s of [a, b]) if (G.at[s] === s) {
+    hit = true; G.rings.push({ s, t: performance.now() + 130 });
+  }
+  const right = countRight(), n = G.at.length;
+  if (hit) { pluck(note(3 + Math.round(12 * right / n)), { vol: 0.13, len: 0.8, delay: 0.08 }); buzz(12); }
+  else pluck(note(1), { vol: 0.07, len: 0.25 });
+  if (right === n) win(); else { save(); if (hit && !before) $('live').textContent = `${right} of ${n} in place`; }
+  wake();
+}
+
+function win() {
+  G.wonAt = performance.now() + 380;
+  G.picked = G.drag = G.over = G.cursor = null;
+  solved.add(G.level.name); store.set('solved', [...solved]);
+  store.set('board.' + G.level.name, null);
+  $('game').classList.add('won');
+  $('live').textContent = `Solved. ${G.level.name}.`;
+  [0, 2, 4, 5, 7, 9, 10].forEach((s, i) => pluck(note(s + 2), { vol: 0.09, len: 2.4, delay: 0.45 + i * 0.13 }));
+  buzz([12, 60, 20]);
+}
+
+function hint() {
+  if (!G.dealt || G.wonAt) return;
+  G.picked = null;
+  const wrong = G.at.map((t, s) => s).filter(s => G.at[s] !== s);
+  const s = wrong[Math.floor(Math.random() * wrong.length)];
+  G.fixed.add(s);
+  swap(G.at.indexOf(s), s);
+}
+
+/* ---------- input ---------- */
+const slotAt = (px, py) => {
+  const c = Math.floor((px - view.x) / view.cell), r = Math.floor((py - view.y) / view.cell);
+  return c < 0 || r < 0 || c >= G.level.cols || r >= G.level.rows ? null : slotOf(r, c);
+};
+const canPlay = () => G && G.dealt && !G.wonAt;
+
+function press(s) { // tap or keyboard: pick one tile, then another
+  if (s === null) { G.picked = null; return; }
+  if (G.fixed.has(s)) { G.shake = { s, t: performance.now() }; return; }
+  if (G.picked === null) { G.picked = s; pluck(note(5), { vol: 0.05, len: 0.18 }); }
+  else { const a = G.picked; G.picked = null; swap(a, s); }
+}
+
+canvas.addEventListener('pointerdown', e => {
+  if (!canPlay() || G.drag || !e.isPrimary || e.button > 0) return;
+  G.cursor = null;
+  const s = slotAt(e.clientX, e.clientY);
+  if (s === null || G.fixed.has(s)) { press(s); return wake(); }
+  canvas.setPointerCapture(e.pointerId);
+  const t = G.tiles[G.at[s]];
+  G.drag = { s, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false,
+             gx: (e.clientX - view.x) / view.cell - t.x, gy: (e.clientY - view.y) / view.cell - t.y };
+  wake();
+});
+canvas.addEventListener('pointermove', e => {
+  const d = G?.drag;
+  if (!d) { if (canPlay() && e.pointerType === 'mouse') { const s = slotAt(e.clientX, e.clientY); canvas.style.cursor = s !== null && !G.fixed.has(s) ? 'grab' : ''; } return; }
+  if (e.pointerId !== d.id) return;
+  d.x = e.clientX; d.y = e.clientY;
+  if (!d.moved && Math.hypot(d.x - d.x0, d.y - d.y0) > 7) {
+    d.moved = true; G.picked = null; canvas.style.cursor = 'grabbing';
+    pluck(note(5), { vol: 0.05, len: 0.18 });
+  }
+  if (d.moved) { const s = slotAt(d.x, d.y); G.over = s !== null && s !== d.s && !G.fixed.has(s) ? s : null; }
+  wake();
+});
+function release(e, cancelled) {
+  const d = G?.drag;
+  if (!d || e.pointerId !== d.id) return;
+  const over = G.over;
+  G.drag = G.over = null; canvas.style.cursor = '';
+  if (!cancelled) {
+    if (!d.moved) press(d.s);
+    else if (over !== null) swap(d.s, over);
+  }
+  wake();
+}
+canvas.addEventListener('pointerup', e => release(e, false));
+canvas.addEventListener('pointercancel', e => release(e, true));
+
+canvas.addEventListener('keydown', e => {
+  if (!canPlay()) return;
+  const step = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
+  if (step) {
+    if (G.cursor === null) G.cursor = 0;
+    else {
+      const [r, c] = rowCol(G.cursor);
+      G.cursor = slotOf(clamp(r + step[0], 0, G.level.rows - 1), clamp(c + step[1], 0, G.level.cols - 1));
+    }
+  } else if (e.key === ' ' || e.key === 'Enter') { if (G.cursor === null) G.cursor = 0; else press(G.cursor); }
+  else if (e.key === 'Escape') G.picked = null;
+  else return;
+  e.preventDefault(); wake();
+});
+
+/* ---------- drawing ---------- */
+let raf = 0, last = 0;
+const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+
+function frame(now) {
+  raf = 0;
+  if (!G || $('game').hidden) return;
+  const dt = Math.min(0.032, (now - last) / 1000 || 0.016); last = now;
+  if (draw(now, dt)) raf = requestAnimationFrame(frame);
+}
+
+function draw(now, dt) {
+  const { level, img, tiles } = G, { cell } = view;
+  let busy = false;
+  if (!G.dealt) { busy = true; if (now >= G.dealAt) G.dealt = true; }
+
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  ctx.clearRect(0, 0, view.w, view.h);
+  ctx.imageSmoothingQuality = 'high';
+
+  /* move tiles: a gently damped spring toward wherever each one belongs */
+  G.at.forEach((id, s) => {
+    const t = tiles[id];
+    let [ty, tx] = G.dealt ? rowCol(s) : rowCol(id);
+    const held = G.drag?.moved && G.drag.s === s;
+    if (held) {
+      t.x = (G.drag.x - view.x) / cell - G.drag.gx; t.y = (G.drag.y - view.y) / cell - G.drag.gy; t.vx = t.vy = 0; t.z = 3;
+    } else if (calm.matches) { t.x = tx; t.y = ty; }
+    else {
+      const k = G.wonAt ? 260 : now - G.dealAt < 900 ? 90 : 260, damp = 2 * Math.sqrt(k) * 0.82;
+      t.vx += ((tx - t.x) * k - t.vx * damp) * dt; t.vy += ((ty - t.y) * k - t.vy * damp) * dt;
+      t.x += t.vx * dt; t.y += t.vy * dt;
+      if (Math.abs(tx - t.x) + Math.abs(ty - t.y) + (Math.abs(t.vx) + Math.abs(t.vy)) * 0.05 < 0.003) { t.x = tx; t.y = ty; t.vx = t.vy = 0; if (t.z < 3) t.z = 0; }
+      else busy = true;
+    }
+    const up = held || G.picked === s || (G.drag && G.drag.s === s) ? 1 : 0;
+    t.lift += (up - t.lift) * Math.min(1, dt * 18);
+    if (Math.abs(up - t.lift) > 0.004) busy = true; else t.lift = up;
+    if (!up && t.z === 3) t.z = 2;
+  });
+
+  const since = G.wonAt ? now - G.wonAt : -1;
+  if (G.wonAt) busy = true;
+  const MELT = 620, SPREAD = 85;
+  const [lr, lc] = rowCol(G.lastSlot);
+  const farthest = Math.hypot(Math.max(lr, level.rows - 1 - lr), Math.max(lc, level.cols - 1 - lc));
+  const meltEnd = calm.matches ? 1 : farthest * SPREAD + MELT;
+
+  if (since < meltEnd) {
+    const order = G.at.map((id, s) => ({ id, s, t: tiles[id] })).sort((a, b) => a.t.z - b.t.z);
+    for (const o of order) {
+      const [r, c] = rowCol(o.s);
+      const p = since < 0 ? 0 : ease(clamp((since - Math.hypot(r - lr, c - lc) * SPREAD) / MELT));
+      drawTile(o, p, now);
+    }
+    if (G.over !== null) {
+      const [r, c] = rowCol(G.over);
+      outline(c, r, 0, '#fff', 3, 1);
+    }
+    if (G.cursor !== null) { const [r, c] = rowCol(G.cursor); outline(c, r, -1, '#28231e', 3, 1); }
+    G.rings = G.rings.filter(q => now < q.t + 650);
+    for (const q of G.rings) {
+      busy = true;
+      const p = (now - q.t) / 650; if (p < 0) continue;
+      const [r, c] = rowCol(q.s);
+      outline(c, r, easeOut(p) * cell * 0.24, '#fff', 3 * (1 - p) + 0.5, 1 - p);
+    }
+    if (G.shake) { if (now - G.shake.t < 350) busy = true; else G.shake = null; }
+    return busy;
+  }
+
+  /* one smooth sheet: a band of light crosses it, then it opens up to fill the screen */
+  const t2 = since - meltEnd;
+  const open = calm.matches ? 1 : ease(clamp((t2 - 750) / 1300));
+  const bw = cell * level.cols, bh = cell * level.rows;
+  const x = view.x * (1 - open), y = view.y * (1 - open);
+  const w = bw + (view.w - bw) * open, h = bh + (view.h - bh) * open;
+  if (open === 0) ctx.drawImage(img.full, x, y, w, h);
+  else {
+    const time = calm.matches ? 0 : Math.max(0, (t2 - 750) / 1000);
+    paintDrift(level, time);
+    ctx.save();
+    if (open < 1) { ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); }
+    // draw so the outer sample centres land on the edges
+    const px = w / (drift.width - 1), py = h / (drift.height - 1);
+    ctx.drawImage(drift, x - px / 2, y - py / 2, w + px, h + py);
+    ctx.restore();
+  }
+  const sw = clamp(t2 / 1000);
+  if (sw < 1 && !calm.matches) {
+    const reach = w + h, m = -0.35 * reach + easeOut(sw) * 1.5 * reach, band = 0.26 * reach;
+    const g = ctx.createLinearGradient(x + (m - band) / 2, y + (m - band) / 2, x + (m + band) / 2, y + (m + band) / 2);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.42)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  }
+  if (open === 1 && $('done').inert) {
+    $('done').inert = false; $('done').classList.add('show');
+    $('next').focus({ preventScroll: true, focusVisible: false });
+  }
+  return !(calm.matches && open === 1);
+}
+
+function outline(c, r, grow, color, width, alpha) {
+  const { cell, x, y } = view, g = 1 - grow;
+  ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = width;
+  ctx.beginPath(); ctx.roundRect(x + c * cell + g, y + r * cell + g, cell - 2 * g, cell - 2 * g, Math.max(0, cell * 0.09 + grow)); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function drawTile({ id, s, t }, melt, now) {
+  const { cell } = view, { img, level } = G, S = img.S;
+  const gap = Math.max(1, cell * 0.022) * (1 - melt) - 0.35 * melt; // overlaps slightly once melted: no seams
+  const size = (cell - 2 * gap) * (1 + 0.07 * t.lift);
+  let cx = view.x + (t.x + 0.5) * cell; const cy = view.y + (t.y + 0.5) * cell;
+  if (G.shake?.s === s) { const q = clamp((now - G.shake.t) / 350); cx += Math.sin(q * 18) * 3 * (1 - q); }
+  const x = cx - size / 2, y = cy - size / 2, sx = (id % level.cols) * S, sy = Math.floor(id / level.cols) * S;
+  const rad = cell * 0.09 * (1 - melt);
+
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(x, y, size, size, rad);
+  if (t.lift > 0.01) {
+    ctx.save(); ctx.shadowColor = `rgba(40,32,24,${0.34 * t.lift})`; ctx.shadowBlur = 22 * view.dpr * t.lift; ctx.shadowOffsetY = 8 * view.dpr * t.lift;
+    ctx.fillStyle = '#888'; ctx.fill(); ctx.restore();
+  }
+  ctx.clip();
+  ctx.drawImage(img.full, sx, sy, S, S, x, y, size, size);
+  if (melt < 1) { ctx.globalAlpha = FLAT * (1 - melt); ctx.fillStyle = img.flat[id]; ctx.fillRect(x, y, size, size); ctx.globalAlpha = 1; }
+  ctx.restore();
+
+  if (G.fixed.has(s) && melt < 1) {
+    ctx.globalAlpha = (1 - melt) * clamp((now - G.dealAt) / 400 + 0.001);
+    ctx.fillStyle = img.dark[id] ? 'rgba(255,255,255,.5)' : 'rgba(40,32,24,.38)';
+    ctx.beginPath(); ctx.arc(cx, cy, Math.max(2.5, cell * 0.055), 0, 7); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+}
+
+/* ---------- journeys and their puzzle maps ---------- */
+const show = id => { for (const s of ['home', 'map', 'game']) $(s).hidden = s !== id; };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const seeded = seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const paints = {};
+const small = level => (paints[level.name] ||= paint(level, 11));
+
+/* pictures are drawn a few at a time so the page appears at once */
+let jobs = [], jobTimer = 0;
+function draws(list) {
+  jobs = list; cancelAnimationFrame(jobTimer);
+  const go = () => { const t = performance.now(); while (jobs.length && performance.now() - t < 12) jobs.shift()(); if (jobs.length) jobTimer = requestAnimationFrame(go); };
+  go();
+}
+
+/* unsolved puzzles are loose tiles, solved ones are smooth */
+function thumb(cv, level) {
+  const { cols, rows } = level, W = (cv.width = 240), H = (cv.height = 300), x = cv.getContext('2d'), img = small(level);
+  x.imageSmoothingQuality = 'high';
+  if (solved.has(level.name)) return x.drawImage(img.full, 0, 0, W, H);
+  const saved = store.get('board.' + level.name, null);
+  const at = saved?.at?.length === cols * rows ? saved.at : shuffle(level, fixedSet(level), seeded(level.journey * 997 + level.n * 97 + 11));
+  const cw = W / cols, ch = H / rows, g = Math.min(2.5, cw * 0.05);
+  at.forEach((id, s) => {
+    x.fillStyle = img.flat[id]; x.beginPath();
+    x.roundRect((s % cols) * cw + g, Math.floor(s / cols) * ch + g, cw - 2 * g, ch - 2 * g, cw * 0.12); x.fill();
+  });
+}
+
+/* a journey's cover is one gradient in 25 tiles: each solved puzzle grows its tile until the picture is whole */
+const COVERS = ['Late Peach', 'Sherbet', 'Hibiscus', 'Northern Sky'];
+function cover(cv, ji) {
+  const W = (cv.width = cv.height = 500), x = cv.getContext('2d'), c = W / 5;
+  const { full } = small(LEVELS.find(l => l.name === COVERS[ji])), fw = full.width / 5, fh = full.height / 5;
+  JOURNEYS[ji].levels.forEach((l, i) => {
+    const cx = (i % 5) * c, cy = Math.floor(i / 5) * c, done = solved.has(l.name), g = done ? -0.5 : c * 0.14;
+    x.save(); x.beginPath(); x.roundRect(cx + g, cy + g, c - 2 * g, c - 2 * g, done ? 0 : 16); x.clip();
+    x.drawImage(full, (i % 5) * fw, Math.floor(i / 5) * fh, fw, fh, cx - 0.5, cy - 0.5, c + 1, c + 1); x.restore();
+  });
+}
+const doneIn = j => j.levels.filter(l => solved.has(l.name)).length;
+
+function home() {
+  G = null; show('home');
+  const work = [];
+  $('journeys').replaceChildren(...JOURNEYS.map((j, ji) => {
+    const li = el('li'), b = el('button'), cv = el('canvas');
+    b.append(cv, el('strong', '', j.name), el('span', '', `${doneIn(j)} of 25`));
+    b.onclick = () => go(j.id); li.append(b); work.push(() => cover(cv, ji));
+    return li;
+  }));
+  draws(work);
+}
+
+function map(ji) {
+  G = null; show('map');
+  const j = JOURNEYS[ji], work = [], next = j.levels.find(l => !solved.has(l.name));
+  $('mapTitle').textContent = j.name; $('mapCount').textContent = `${doneIn(j)} of 25`;
+  $('levels').replaceChildren(...j.levels.map((l, i) => {
+    const li = el('li'), b = el('button', l === next ? 'next' : ''), cv = el('canvas'), done = solved.has(l.name);
+    b.setAttribute('aria-label', `${i + 1}${done ? ', solved, ' + l.name : ''}`);
+    if (done) b.title = l.name;
+    b.append(cv, el('span', '', i + 1)); b.onclick = () => go(`${j.id}/${i + 1}`); li.append(b); work.push(() => thumb(cv, l));
+    return li;
+  }));
+  scrollTo(0, 0); draws(work);
+}
+
+/* addresses: #sugar-coast is a journey, #sugar-coast/7 a puzzle, so the browser's back button works */
+const go = where => { location.hash = where; };
+function route() {
+  const [id, n] = location.hash.slice(1).split('/'), ji = JOURNEYS.findIndex(j => j.id === id);
+  jobs = [];
+  if (ji < 0) home(); else if (+n >= 1 && +n <= 25) start(ji * 25 + +n - 1); else map(ji);
+}
+addEventListener('hashchange', route);
+
+$('mapBack').onclick = () => go('');
+$('back').onclick = () => go(JOURNEYS[G.level.journey].id);
+$('restart').onclick = () => { if (canPlay()) start(G.index, true), save(); };
+$('hint').onclick = hint;
+$('next').onclick = () => { const { journey, n } = G.level, id = JOURNEYS[journey].id; go(n === 24 ? id : `${id}/${n + 2}`); };
+$('sound').onclick = () => {
+  soundOn = !soundOn; store.set('sound', soundOn);
+  $('sound').setAttribute('aria-pressed', soundOn); pluck(note(7));
+};
+$('sound').setAttribute('aria-pressed', soundOn);
+route();
