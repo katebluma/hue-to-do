@@ -693,13 +693,16 @@ function renderMore() {
   $('linkForm').hidden = !!link; $('linked').hidden = !link;
   $('today').textContent = doneToday.length ? `Done today: ${doneToday.join(', ')}` : simsState ? '' : 'Nothing crossed off yet today.';
   $('simsState').textContent = simsState;
+  $('pleaOpen').disabled = !pleasLeft();
+  $('pleaOpen').textContent = pleasLeft() ? `Plead for ${PLEA} drops` : 'No pleas left today';
 }
 function openMore() {
   collect(); pleading(false); if (!link) simsState = '';
   renderMore(); $('more').showModal(); sync();
 }
-/* the reason is checked on the spot and then forgotten */
-const PLEA = 15;
+/* the reason is checked on the spot and then forgotten; only how many times today is remembered */
+const PLEA = 15, PLEAS = 3;
+const pleasLeft = () => { const p = store.get('pleas'); return p?.day === today() ? Math.max(0, PLEAS - p.n) : PLEAS; };
 function pleading(on) {
   $('pleaForm').hidden = !on; $('pleaOpen').hidden = on;
   $('plea').value = $('pleaState').textContent = '';
@@ -708,11 +711,12 @@ $('pleaOpen').onclick = () => { pleading(true); $('plea').focus(); $('pleaForm')
 $('plea').oninput = () => { $('pleaState').textContent = ''; };
 $('pleaForm').onsubmit = e => {
   e.preventDefault();
+  if (!pleasLeft()) { pleading(false); return renderMore(); }
   if (!goodReason($('plea').value)) { $('pleaState').textContent = 'Give a real reason, at least two words.'; return; }
-  collect();
+  collect(); store.set('pleas', { day: today(), n: PLEAS - pleasLeft() + 1 });
   purse = { ...purse, n: purse.n + PLEA }; store.set('drops', purse);
   $('plea').blur(); pleading(false); renderMore(); showDrops(true); buzz(12);
-  toast(`+${drops(PLEA)}`, 'plea accepted');
+  toast(`+${drops(PLEA)}`, `${pleasLeft() || 'no'} ${pleasLeft() === 1 ? 'plea' : 'pleas'} left today`);
 };
 $('linkForm').onsubmit = e => { e.preventDefault(); connect($('code').value); };
 $('unlink').onclick = () => { link = null; store.set('sims', null); doneToday = []; simsState = ''; renderMore(); };

@@ -150,3 +150,4 @@ h2 { font-size: 20px; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }
 
 #pleaOpen:not([hidden]) { display: block; width: 100%; margin-bottom: 12px; }
+#pleaOpen:disabled { background: none; color: var(--soft); cursor: default; }
