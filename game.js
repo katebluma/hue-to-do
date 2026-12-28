@@ -24,7 +24,7 @@ if (!purse || !Number.isFinite(purse.n) || !Number.isFinite(purse.day)) { purse 
 function collect() {
   purse = store.get('drops', purse); // another open tab may have spent some
   const days = today() - purse.day;
-  if (days > 0) { purse = { n: purse.n + days * DAILY, day: today() }; store.set('drops', purse); }
+  if (days > 0) { purse = { ...purse, n: purse.n + days * DAILY, day: today() }; store.set('drops', purse); }
   showDrops(days > 0);
 }
 const drops = n => `${n} ${n === 1 ? 'drop' : 'drops'}`;
@@ -34,6 +34,56 @@ function showDrops(pop) {
     if (pop) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
   });
 }
+/* ---------- Sim Kate: every task finished there is worth 3 drops, once a day ---------- */
+const TASK = 3, SIMS = location.hostname === 'localhost' ? 'http://127.0.0.1:8787' : 'https://sim-kate.kateiblumai.workers.dev';
+let link = store.get('sims', null); // { code, since }: only tasks from the day of connecting count
+let simsState = '', syncing = null;
+async function readTasks(code, since) {
+  const r = await fetch(`${SIMS}/api/hue-tasks${since ? '?since=' + since : ''}`, { headers: { Authorization: 'Bearer ' + code }, cache: 'no-store', signal: AbortSignal.timeout(12000) });
+  if (r.status === 401) throw Error('code');
+  if (!r.ok) throw Error('offline');
+  return r.json();
+}
+function award(tasks, since) {
+  const paid = store.get('paid', []), had = new Set(paid), fresh = tasks.filter(t => t.date >= since && !had.has(`${t.id}|${t.date}`));
+  if (!fresh.length) return;
+  collect(); // the balance may have changed while we waited
+  store.set('paid', [...paid, ...fresh.map(t => `${t.id}|${t.date}`)].slice(-4000));
+  purse = { ...purse, n: purse.n + fresh.length * TASK }; store.set('drops', purse);
+  showDrops(true); buzz(12);
+  toast(`+${drops(fresh.length * TASK)}`, fresh.length === 1 ? fresh[0].name : `${fresh.length} tasks done`);
+}
+function sync() {
+  link = store.get('sims', link);
+  if (!link || syncing) return syncing;
+  const { code, since } = link;
+  simsState = 'Checking Sim Kate…'; renderMore();
+  return syncing = readTasks(code, since).then(d => { award(d.tasks, since); simsState = ''; showToday(d); })
+    .catch(e => { simsState = e.message === 'code' ? 'This code has stopped working. Disconnect, then paste a new one.' : 'Sim Kate can’t be reached right now. Your tasks will count next time.'; })
+    .finally(() => { syncing = null; renderMore(); });
+}
+let doneToday = [];
+function showToday(d) { doneToday = d.tasks.filter(t => t.date === d.today).map(t => t.name); }
+async function connect(raw) {
+  const code = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 20) { simsState = 'The code has 20 letters and numbers. Copy it again from Sim Kate.'; return renderMore(); }
+  $('codeGo').disabled = true; simsState = 'Connecting…'; renderMore();
+  try {
+    const d = await readTasks(code);
+    link = { code, since: d.today }; store.set('sims', link); simsState = ''; showToday(d); $('code').value = '';
+    award(d.tasks, link.since);
+  } catch (e) { simsState = e.message === 'code' ? 'That code isn’t active. Get a new one in Sim Kate.' : 'Sim Kate can’t be reached. Check your internet and try again.'; }
+  $('codeGo').disabled = false; renderMore();
+}
+let toastTimer;
+function toast(title, text) {
+  $('toast').replaceChildren(el('b', '', title), el('span', '', text));
+  $('toast').classList.add('show');
+  // a pop-up sits above the page, so the message goes inside it
+  (document.querySelector('dialog[open]') || document.body).append($('toast'));
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 3200);
+}
+
 /* a puzzle is paid for once; its saved board makes coming back to it free until it is solved */
 function savedBoard(level) {
   const b = store.get('board.' + level.name, null), n = level.cols * level.rows;
@@ -514,16 +564,24 @@ function openPlay(level) {
   $('playGo').onclick = () => { $('play').close(); if (enough) play(level); else openMore(); };
   $('play').showModal();
 }
-function openMore() {
-  collect();
+function renderMore() {
   const now = new Date(), left = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 6e4), h = Math.floor(left / 60);
   $('moreTitle').textContent = `You have ${drops(purse.n)}`;
   $('moreInfo').textContent = `${DAILY} new drops arrive in ${h ? h + '\u00a0h\u00a0' : ''}${left % 60}\u00a0min. Unused drops are kept.`;
-  $('more').showModal();
+  $('linkForm').hidden = !!link; $('linked').hidden = !link;
+  $('today').textContent = doneToday.length ? `Done today: ${doneToday.join(', ')}` : simsState ? '' : 'Nothing crossed off yet today.';
+  $('simsState').textContent = simsState;
 }
+function openMore() {
+  collect(); if (!link) simsState = '';
+  renderMore(); $('more').showModal(); sync();
+}
+$('linkForm').onsubmit = e => { e.preventDefault(); connect($('code').value); };
+$('unlink').onclick = () => { link = null; store.set('sims', null); doneToday = []; simsState = ''; renderMore(); };
 $('getMore').onclick = openMore;
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d || e.target.closest('.close')) d.close(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) collect(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { collect(); sync(); } });
 setInterval(collect, 60000);
 
 route();
+sync();
