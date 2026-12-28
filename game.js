@@ -58,7 +58,7 @@ function award(tasks, since) {
   store.set('paid', [...paid, ...fresh.map(t => `${t.id}|${t.date}`)].slice(-4000));
   purse = { ...purse, n: purse.n + fresh.length * TASK }; store.set('drops', purse);
   showDrops(true); buzz(12);
-  toast(`+${drops(fresh.length * TASK)}`, fresh.length === 1 ? fresh[0].name : `${fresh.length} tasks done`);
+  toast(`+${drops(fresh.length * TASK)}`, `for ${fresh.length === 1 ? fresh[0].name : fresh.length + " tasks"}`);
 }
 function sync() {
   link = store.get('sims', link);
@@ -110,7 +110,7 @@ function play(level) {
     store.set('board.' + level.name, { at: shuffle(level, fixed), fixed: [...fixed], fresh: true });
   }
   go(address(level));
-  if (c) toast(`−${drops(c)}`, `${purse.n} left`);
+  if (c) toast(`${drops(c)} spent,`, `${purse.n} left`);
 }
 
 /* ---------- haptics ----------
