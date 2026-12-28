@@ -1,5 +1,6 @@
-/* Makes ../levels.js. Run: node tools/build-levels.js
+/* Makes ../levels.js. Run: node tools/build-levels.js, or add journey ids to rebuild only those and keep the rest.
    Each line below is one puzzle: name | four corner colours. "*" reuses a hand-made original.
+   Optional extras: | size | which tiles are locked: border, inner or chess. Without the last one they are scattered.
    The script fills in the colours between the corners, picks the fixed tiles, and measures
    difficulty so every journey climbs from easier to harder. */
 const fs = require('fs'), path = require('path');
@@ -62,6 +63,32 @@ Riptide|a0f0d0 2a80d0 f0a0d0 1f2f80
 Sunburn|ffe090 ff4f4f ff90c0 7a1f7a
 Sugar Kelp|e0f090 2f9f80 f0b060 1f4080
 Motel Pool|5fe8f0 ff80b0 3060e0 ffb060` },
+  { id: 'hopscotch-street', name: 'Hopscotch Street', shards: 4, from: 26, to: 72, floor: 0.034, warp: [0.04, 0.08], mesh: [[3,3],[3,3],[3,3]], list: `
+Hopscotch|ffd84a ff6f91 4fc8f0 5a4fe0|5x6|chess
+Picture Frame|ffe6b0 ff8a5a 7fd8d0 7a4fc0|5x6|border
+Corner Shop|c8f080 3fb890 ffb0c0 d04f90|4x7
+Paper Plane|c0ecff 5a90f0 ffd890 f0607a|5x6|inner
+Gumball|ff6f8f ffe27a 5fd0e8 7a50e8|5x7|chess
+Window Box|ff9fc0 ffd070 4fb880 3f60c0|5x7|border
+Chalk Dust|ffe0f0 a8d8ff ffc090 8a6fe0|5x6
+Hula Hoop|ff7ab0 ffb84a 6fe0c0 4a5fe0|5x7|inner
+Tic Tac Toe|fff09a 6fd8a0 ff8f70 a04fc0|5x7|chess
+Penny Sweets|ffc0d8 ff6f70 a0e8d0 6a70e8|5x7
+Garden Fence|e8f58a 4fb86a ffb870 2f7fb0|6x7|border
+Pinwheel|ff5f6f ffd85a 40b8e0 6a40c8|6x7|chess
+Jump Rope|ffd0a0 f0609a 80e0f0 4050c0|5x8|inner
+Bus Stop|ffe070 f07050 60b8d8 503a98|5x7
+Lemonade Stand|fff38a ffa850 80e0b0 d85090|6x7|border
+Yo-Yo|a0f0e0 3f80e8 ff90a8 6a30b0|6x7|chess
+Marble Run|b0f0c0 40a8d8 f8a0e0 5a40c0|6x7
+Merry Go Round|ffc85a f0508a 70d8f0 5a38b8|6x7|inner
+Sticker Album|ff90d0 8a70ff ffe080 30b8a0|6x8|border
+Domino|c8b0ff 5a50e0 ffa080 c03080|6x8|chess
+Kite Day|90e0ff ffd8a0 4070e0 f07090|6x7
+Treehouse|d8f070 40a870 ffa860 a03f80|6x8|inner
+Double Dutch|ff8050 ffd890 a040c0 30a8d0|6x8
+Jawbreaker|ff70a0 ffe890 50c8b0 5038c8|6x8|chess
+Street Party|ffe050 ff5078 40d0e0 5a28c0|6x8` },
   { id: 'fever-garden', name: 'Fever Garden', from: 42, to: 100, floor: 0.028, warp: [0.05, 0.09], mesh: [[3,3],[3,3],[3,4]],
     grids: [[5,6,3],[5,7,6],[5,8,3],[6,7,5],[6,8,8]], list: `
 Wet Leaves|d0f07a 1f9a6a 5fd0c0 1f3f70
@@ -170,49 +197,97 @@ Golden Ratio|fff0a0 ff8040 50b0e0 6020a0
 Carnival Glass|60f0b0 4070f0 ff60a0 ffd060
 Everything Bagel|ffe8a0 f05080 40b0d0 3a20a0
 Encore|ff6060 ffe860 20c8d0 6a20d0` },
+  { id: 'hall-of-mirrors', name: 'Hall of Mirrors', shards: 9, from: 110, to: 285, floor: 0.021, warp: [0.07, 0.12], mesh: [[4,4],[4,5],[4,5]], list: `
+Velvet Rope|ff6080 a02070 ffc890 3a2a90|8x10|border
+Checkmate|ffe8c0 e06090 60b8e0 2a2070|8x11|chess
+Looking Glass|c8f4ff 60a0f0 ffa8d0 5030a8|8x10|inner
+Masquerade|ff60b0 6a30d0 ffd070 20a0a8|7x10
+Marble Floor|fff0e0 f0a0b0 80d0e0 4a50b8|8x11|chess
+Gilded Frame|fff0a0 ffa048 e06098 3a2888|8x11|border
+Powder Room|ffd8e8 ff80a8 b0a0ff 3a3a98|7x10
+Trapdoor|70e0c8 2a68c0 ff8868 5a1a80|8x11|inner
+Queen’s Gambit|ffb060 e04068 7060e0 182060|8x12|chess
+Crystal Ball|d0fff0 58c8e0 c088ff 28208a|8x10
+Opera Box|ff7058 a82068 ffd898 38308a|8x11|border
+Chandelier|fff4b8 ffb868 a0d8ff 7040c0|8x10
+Revolving Door|60e8e0 4858e0 ffb080 b02878|8x12|inner
+Harlequin|ff5070 ffe068 38b8c8 5828b8|8x12|chess
+Secret Passage|a8f088 209888 f088c0 302080|8x11
+Mosaic|ffd058 f05868 48c0b0 3848c0|7x10
+Ballroom|ffc8d8 d868d0 ffc070 38289a|8x11
+Hidden Room|b8d8ff 5868e0 ff90a0 58188a|8x11|border
+Smoke and Mirrors|e8d8ff 9068e8 ff98a8 1c2870|8x11
+Grand Staircase|ffe0a8 ff7060 80b8f8 48208a|8x12|inner
+Magic Lantern|ffe858 ff6848 9848d8 104888|8x12
+Phantom|88f0e8 3868d8 e868c8 180e58|8x12
+Labyrinth|d8f878 28a898 ff7088 301878|8x12|inner
+Infinity Mirror|f8a0f0 5048e8 58e0d8 180a60|8x12
+Curtain Call|ff6858 ffe078 8838d8 18b0d0|8x12` },
 ];
 
-function buildPack(pack) {
+/* locked tiles in a shape instead of scattered */
+function shape(kind, cols, rows, flip) {
+  const deep = Math.min(cols, rows) > 6 ? 2 : 1, out = []; // inner: how many rings around the locked middle stay loose
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const edge = Math.min(r, c, rows - 1 - r, cols - 1 - c);
+    if (kind === 'border' ? edge === 0 : kind === 'inner' ? edge >= deep : (r + c + flip) % 2 === 0) out.push([r, c]);
+  }
+  return out;
+}
+
+/* journeys with shards are split between workers, puzzle by puzzle */
+function buildPack(pack, shard = 0) {
   const lines = pack.list.trim().split('\n').map(x => x.split('|'));
-  const grids = pack.grids.flatMap(([c, r, n]) => Array(n).fill([c, r]));
-  if (lines.length !== 25 || grids.length !== 25) throw Error(pack.name + ' ' + lines.length + ' ' + grids.length);
+  const grids = pack.grids && pack.grids.flatMap(([c, r, n]) => Array(n).fill([c, r]));
+  if (lines.length !== 25 || (grids && grids.length !== 25)) throw Error(pack.name + ' ' + lines.length);
   let prev = 0;
-  const levels = lines.map(([name, spec, size], i) => {
+  const levels = lines.map(([name, spec, size, lock], i) => {
+    if (pack.shards && i % pack.shards !== shard) return null;
     const t = i / 24, [cols, rows] = size ? size.split('x').map(Number) : grids[i], target = pack.from * (pack.to / pack.from) ** t;
     const old = spec === '*' && originals[name];
     const [mc, mr] = pack.mesh[Math.min(2, Math.floor(t * 3))];
     let best = null;
-    for (let k = 0; k < (old ? 1500 : 2500); k++) {
+    for (let k = 0; k < (old ? 1500 : lock ? 120000 : 2500); k++) {
       const rand = rng(k * 7919 + i * 131 + pack.id.length * 104729 + 1);
       const share = lerp(0.18, 0.36, rand());
       const l = {
         name, cols, rows,
         warp: old ? old.warp : +(lerp(...pack.warp, t) * lerp(0.8, 1.2, rand())).toFixed(3),
         colors: old ? old.colors : mesh(spec.split(' ').map(h => '#' + h), mc, mr, rand),
-        fixed: anchors(cols, rows, Math.max(4, Math.round(cols * rows * share)), rand),
+        fixed: lock ? shape(lock, cols, rows, k % 2) : anchors(cols, rows, Math.max(4, Math.round(cols * rows * share)), rand),
       };
       if (!old && l.warp) l.bend = [+(rand() * 6.28).toFixed(2), +(rand() * 6.28).toFixed(2)];
       let m = measure(l);
-      for (let x = 0; x < 10 && m.min < (old ? 0.02 : pack.floor) && l.fixed.length < cols * rows * 0.42; x++) { l.fixed.push(m.pair); m = measure(l); }
+      for (let x = 0; !lock && x < 10 && m.min < (old ? 0.02 : pack.floor) && l.fixed.length < cols * rows * 0.42; x++) { l.fixed.push(m.pair); m = measure(l); }
       const cost = Math.abs(Math.log(m.hard / target)) * 3 + Math.max(0, pack.floor - m.min) * 90 + Math.max(0, 0.0195 - m.min) * 3000 + m.mud * 4 + m.dirty * 14 - m.vivid * 8 + Math.max(0, m.hard / target - 1.07) * 25
-        + (m.hard <= prev ? 60 + (prev - m.hard) : 0);
-      if (!best || cost < best.cost) best = { l, m, cost };
+        + (pack.shards ? Math.max(0, 0.0202 - m.min) * 9000 + Math.max(0, m.mud - 0.08) * 60 : m.hard <= prev ? 60 + (prev - m.hard) : 0);
+      if (!best || cost < best.cost) best = { l, m, cost, lock };
     }
     prev = best.m.hard;
     return best;
-  });
+  }).filter(Boolean);
   levels.sort((a, b) => a.m.hard - b.m.hard); // measured order wins
   return { id: pack.id, name: pack.name, levels };
 }
 
-/* one worker per journey, so they build side by side */
-if (!isMainThread) parentPort.postMessage(buildPack(PLAN[workerData]));
-else Promise.all(PLAN.map((_, i) => new Promise((ok, no) => new Worker(__filename, { workerData: i }).on('message', ok).on('error', no)))).then(out => {
+/* one worker per journey or shard, so they build side by side */
+const only = process.argv.slice(2);
+if (!isMainThread) parentPort.postMessage(buildPack(PLAN[workerData.i], workerData.shard));
+else Promise.all(PLAN.map(async (pack, i) => {
+  if (only.length && !only.includes(pack.id)) {
+    const kept = new Function(fs.readFileSync(path.join(__dirname, '../levels.js'), 'utf8') + ';return JOURNEYS')().find(j => j.id === pack.id);
+    return { ...kept, levels: kept.levels.map(l => ({ l, m: null })) };
+  }
+  const parts = await Promise.all(Array.from({ length: pack.shards || 1 }, (_, shard) => new Promise((ok, no) => new Worker(__filename, { workerData: { i, shard } }).on('message', ok).on('error', no))));
+  return { ...parts[0], levels: parts.flatMap(p => p.levels).sort((a, b) => a.m.hard - b.m.hard) };
+})).then(out => {
 const names = out.flatMap(p => p.levels.map(x => x.l.name));
+const taken = new Function(fs.readFileSync(path.join(__dirname, '../dailies.js'), 'utf8') + ';return DAILIES')().map(l => l.name), again = names.filter(n => taken.includes(n));
+if (again.length) throw Error('already a daily: ' + again.join(', '));
 if (new Set(names).size !== PLAN.length * 25) throw Error('names must be unique');
 fs.writeFileSync(path.join(__dirname, '../levels.js'),
   `/* ${PLAN.length} journeys of 25 puzzles, easiest first. Made by tools/build-levels.js.
    colors: control colours, rows top to bottom. warp/bend: how the gradient curves. fixed: [row, col] tiles that never move. */
 const JOURNEYS = [\n` + out.map(p => `  { id: '${p.id}', name: '${p.name}', levels: [\n` + p.levels.map(x => '    ' + JSON.stringify(x.l)).join(',\n') + '\n  ] }').join(',\n') + '\n];\n');
-out.forEach(p => p.levels.forEach(({ l, m }, i) => console.log(`${p.name} ${i + 1} ${l.name}: ${l.cols}x${l.rows}=${l.cols * l.rows} loose ${m.loose} hard ${m.hard.toFixed(1)} min ${m.min.toFixed(3)}${m.min < 0.0195 ? '  <-- LOOKALIKE' : ''}`)));
+out.forEach(p => p.levels.forEach(({ l, m, lock }, i) => m && console.log(`${p.name} ${i + 1} ${l.name}: ${l.cols}x${l.rows}=${l.cols * l.rows} ${lock || 'scattered'} loose ${m.loose} hard ${m.hard.toFixed(1)} min ${m.min.toFixed(3)} dirty ${m.dirty.toFixed(2)} mud ${m.mud.toFixed(2)}${m.min < 0.0195 ? '  <-- LOOKALIKE' : ''}`)));
 });
