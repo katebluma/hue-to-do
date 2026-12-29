@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="dropFill" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffc24a"/><stop offset=".5" stop-color="#ff6b8b"/><stop offset="1" stop-color="#6a5cff"/></linearGradient></svg>
@@ -26,11 +26,15 @@
     <h1>Hue To Do</h1>
     <button class="purse"></button>
   </header>
+  <nav class="tabs" aria-label="Games"><a id="tabSort" href="#">Sort</a><a id="tabMatch" href="#match">Match</a></nav>
+  <div id="sortHome">
   <section id="daily" aria-labelledby="dailyTitle">
     <header><div><h2 id="dailyTitle">Daily hue</h2><p id="dailyDate"></p></div><button id="toCalendar" class="pill" hidden>Past days</button></header>
     <button id="dailyPlay"><canvas id="dailyArt" width="1000" height="400"></canvas><span id="dailyState"></span></button>
   </section>
   <ol id="journeys"></ol>
+  </div>
+  <div id="matchHome" hidden><div id="trail"></div></div>
 </main>
 
 <section id="map" hidden aria-labelledby="mapTitle">
@@ -56,7 +60,6 @@
 <section id="game" hidden aria-label="Puzzle">
   <canvas id="board" tabindex="0" role="application" aria-label="Colour tiles. Arrow keys move, space picks up and places."></canvas>
   <label id="pad" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
-  <label id="tick" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
   <header class="bar">
     <button id="back" class="icon" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
     <h2 id="title"></h2>
@@ -70,7 +73,32 @@
   </div>
   <p id="live" class="sr" aria-live="polite"></p>
 </section>
+<section id="mgame" hidden aria-label="Match level">
+  <canvas id="mboard" tabindex="0" role="application" aria-label="Match board. Arrow keys move, space picks a tile, then an arrow key swaps it."></canvas>
+  <label id="mpad" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
+  <header class="bar">
+    <button id="mback" class="icon" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
+    <h2 id="mtitle"></h2>
+    <button id="mrestart" class="icon" aria-label="Start again"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.5v4h4"/></svg></button>
+  </header>
+  <div class="aims"><p><b id="moves"></b> moves</p><ul id="goals"></ul></div>
+  <footer class="foot"><button id="mhint" class="pill">Hint</button></footer>
+  <p id="mskip" aria-hidden="true">Tap to skip</p>
+  <div class="done" id="mdone" inert>
+    <button id="mleave" class="icon" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
+    <span id="mdoneName"></span>
+    <button id="mnext" class="pill dark">Next</button>
+  </div>
+  <p id="mlive" class="sr" aria-live="polite"></p>
+</section>
+<label id="tick" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 <div id="toast" role="status"></div>
+<dialog id="lost" aria-labelledby="lostTitle">
+  <h2 id="lostTitle" tabindex="-1" autofocus>Out of moves</h2>
+  <p id="lostInfo"></p>
+  <button id="lostGo" class="pill dark">Try again</button>
+  <button class="pill close">Back to journey</button>
+</dialog>
 <dialog id="play" aria-labelledby="playTitle">
   <canvas id="playArt"></canvas>
   <h2 id="playTitle" tabindex="-1" autofocus></h2>
@@ -105,10 +133,13 @@
   </form>
   <button class="pill close">Close</button>
 </dialog>
-<script src="color.js?v=17"></script>
-<script src="levels.js?v=17"></script>
-<script src="dailies.js?v=17"></script>
-<script src="plea.js?v=17"></script>
-<script src="game.js?v=17"></script>
+<script src="color.js?v=18"></script>
+<script src="levels.js?v=18"></script>
+<script src="dailies.js?v=18"></script>
+<script src="plea.js?v=18"></script>
+<script src="match-engine.js?v=18"></script>
+<script src="match-levels.js?v=18"></script>
+<script src="match.js?v=18"></script>
+<script src="game.js?v=18"></script>
 </body>
 </html>

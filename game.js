@@ -498,7 +498,7 @@ function drawTile(x, { id, s, t }, melt, dots, now) {
 night.addEventListener('change', () => { if (G) { makeStamps(); wake(); } });
 
 /* ---------- journeys and their puzzle maps ---------- */
-const show = id => { for (const s of ['home', 'map', 'calendar', 'game']) $(s).hidden = s !== id; };
+const show = id => { for (const s of ['home', 'map', 'calendar', 'game', 'mgame']) $(s).hidden = s !== id; };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const seeded = seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const paints = {};
@@ -561,8 +561,17 @@ function cover(cv, ji) {
 }
 const doneIn = j => j.levels.filter(l => solved.has(l.name)).length;
 
+/* two games share the home screen; Match is free, so the drops are hidden there */
+function tab(name) {
+  show('home');
+  for (const [t, id] of [['sort', 'Sort'], ['match', 'Match']]) {
+    $(t + 'Home').hidden = t !== name;
+    if (t === name) $('tab' + id).setAttribute('aria-current', 'page'); else $('tab' + id).removeAttribute('aria-current');
+  }
+  $('home').classList.toggle('free', name === 'match');
+}
 function home() {
-  G = null; month = null; show('home');
+  G = null; month = null; tab('sort');
   const work = [() => dailyCard()];
   dailyText();
   $('journeys').replaceChildren(...JOURNEYS.map((j, ji) => {
@@ -623,7 +632,7 @@ function countdown() {
   }));
 }
 /* a page left open past midnight moves on to the new day by itself */
-function freshen() { if (!G && today() !== shownDay) route(); }
+function freshen() { if (!G && !Match.running() && today() !== shownDay) route(); }
 
 function calendar() {
   G = null; shownDay = today(); show('calendar');
@@ -652,7 +661,8 @@ function route() {
   const [id, n] = location.hash.slice(1).split('/'), ji = JOURNEYS.findIndex(j => j.id === id);
   jobs = []; collect();
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
-  clearInterval(ticking);
+  clearInterval(ticking); Match.leave();
+  if (id === 'match') { G = null; shownDay = today(); if (n) return Match.open(+n); tab('match'); return Match.journey(); }
   if (id === 'daily' && today() >= DAY_ONE) {
     const level = n && daily(Date.parse(n) / 864e5);
     if (!level || level.day > today()) return calendar();

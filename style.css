@@ -127,7 +127,7 @@ dialog h2:focus, dialog h2:focus-visible { outline: none; }
 #game { position: fixed; inset: 0; overflow: hidden; background: var(--bg); }
 #board { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; user-select: none; -webkit-user-select: none; }
 #pad { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-#tick { position: absolute; top: 0; left: 0; pointer-events: none; }
+#tick { position: fixed; top: 0; left: 0; pointer-events: none; }
 #pad input, #tick input { position: absolute; top: 0; left: 0; margin: 0; opacity: 0; pointer-events: none; }
 #board:focus-visible { outline: none; }
 .bar, .foot { position: absolute; left: 0; right: 0; display: flex; align-items: center; transition: opacity .5s; pointer-events: none; }
@@ -142,7 +142,7 @@ h2 { font-size: 20px; font-weight: 600; }
   padding: 8px; border-radius: 34px; background: var(--card); white-space: nowrap; font-weight: 600; font-size: 18px;
   transform: translate(-50%, 24px); opacity: 0; pointer-events: none; transition: transform .7s var(--ease), opacity .5s;
 }
-#doneName { margin-right: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#doneName, #mdoneName { margin-right: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .done .pill { padding: 0 22px; }
 @media (max-width: 350px) { .done { font-size: 16px; } #doneName { margin-right: 8px; } .done .pill { padding: 0 16px; } }
 .done.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
@@ -151,3 +151,51 @@ h2 { font-size: 20px; font-weight: 600; }
 
 #pleaOpen:not([hidden]) { display: block; width: 100%; margin-bottom: 12px; }
 #pleaOpen:disabled { background: none; color: var(--soft); cursor: default; }
+
+/* the two games */
+.tabs { display: flex; width: 100%; max-width: 340px; margin: 0 0 28px; padding: 4px; border-radius: 26px; background: var(--chip); }
+.tabs a { flex: 1; display: grid; place-items: center; min-height: 44px; border-radius: 22px; color: var(--soft); font-weight: 600; font-size: 17px; text-decoration: none; transition: background .25s; }
+.tabs a[aria-current] { background: var(--card); color: var(--ink); }
+.free .purse { visibility: hidden; }
+
+/* Match: the journey */
+#trail { position: relative; width: 340px; max-width: 100%; margin: 0 auto; }
+#trail svg { width: 340px; height: auto; max-width: none; position: absolute; left: 0; top: 0; }
+#trail path { fill: none; stroke-width: 12; stroke-linecap: round; }
+#trail .way { stroke: var(--chip); }
+#trail li { position: absolute; display: grid; justify-items: center; transform: translate(-50%, -34px); }
+#trail button { position: relative; display: grid; place-items: center; width: 68px; height: 68px; border-radius: 18px; background: linear-gradient(135deg, var(--a), var(--b)); color: #fff; font-size: 27px; font-weight: 700; text-shadow: 0 1px 3px rgba(40,20,10,.35); transition: transform .3s var(--ease); }
+#trail button:active { transform: scale(.94); }
+@media (hover: hover) { #trail button:enabled:hover { transform: scale(1.06); } }
+#trail .now::before { content: ""; position: absolute; inset: -7px; border: 3px solid var(--b); border-radius: 25px; animation: beckon 1.8s ease-in-out infinite; }
+@keyframes beckon { 50% { transform: scale(1.07); opacity: .45; } }
+#trail .shut { background: #d9cfc0; color: #6b6258; text-shadow: none; box-shadow: inset 0 0 0 9px #cabdab; cursor: default; }
+@media (prefers-color-scheme: dark) { #trail .shut { background: #6a5b4e; color: #d8c9b9; box-shadow: inset 0 0 0 9px #5a4b40; } }
+#trail span { margin-top: 13px; padding: 2px 14px; border-radius: 14px; background: var(--ink); color: var(--bg); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { #trail .now::before { animation: none; } }
+
+/* Match: a level */
+#mgame { position: fixed; inset: 0; overflow: hidden; background: var(--bg); }
+#mpad { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#mpad input { position: absolute; top: 0; left: 0; margin: 0; opacity: 0; pointer-events: none; }
+#mboard { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; outline: none; }
+#mgame .done { z-index: 2; }
+.aims { position: absolute; top: calc(68px + env(safe-area-inset-top)); left: 50%; display: flex; align-items: center; gap: 18px; height: 72px; padding: 0 24px; border-radius: 24px; background: var(--chip); transform: translateX(-50%); transition: opacity .5s; pointer-events: none; white-space: nowrap; }
+.aims p { color: var(--soft); font-size: 14px; line-height: 1.1; text-align: center; min-width: 48px; }
+.aims p b { display: block; color: var(--ink); font-size: 32px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.aims .few b { color: #c92a2a; }
+@media (prefers-color-scheme: dark) { .aims .few b { color: #ff9b8f; } }
+#goals { display: flex; gap: 16px; padding: 0 0 0 18px; border-left: 1.5px solid var(--line); list-style: none; }
+#goals li { display: flex; align-items: center; gap: 7px; }
+.aims canvas { width: 38px; height: 38px; }
+#mskip { position: absolute; bottom: calc(36px + env(safe-area-inset-bottom)); left: 0; right: 0; color: var(--soft); font-size: 17px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .4s; }
+.skippable #mskip { opacity: 1; }
+#goals b { min-width: 1.3em; font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* three goals on a phone */
+@media (max-width: 420px) {
+  .aims:has(li:nth-child(3)) { gap: 12px; padding: 0 14px; }
+  .aims:has(li:nth-child(3)) #goals { gap: 8px; padding-left: 12px; }
+  .aims:has(li:nth-child(3)) li { gap: 4px; }
+  .aims:has(li:nth-child(3)) canvas { width: 32px; height: 32px; }
+}
+@media (max-width: 350px) { .aims:has(li:nth-child(3)) #goals { gap: 2px; padding-left: 8px; } .aims:has(li:nth-child(3)) { gap: 8px; } .aims:has(li:nth-child(3)) canvas { width: 28px; height: 28px; } #goals b { font-size: 19px; } }
