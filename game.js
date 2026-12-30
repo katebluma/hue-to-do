@@ -73,7 +73,7 @@ function sync() {
   if (!link || syncing) return syncing;
   const { code, since } = link;
   simsState = 'Checking Sim Kate…'; renderMore();
-  return syncing = readTasks(code, since).then(d => { award(d.tasks, since); simsState = ''; showToday(d); })
+  return syncing = readTasks(code, since).then(d => { award(d.tasks, since); simsState = ''; showToday(d); Sorter.tasks(d.tasks); })
     .catch(e => { simsState = e.message === 'code' ? 'This code has stopped working. Disconnect, then paste a new one.' : 'Sim Kate can’t be reached right now. Your tasks will count next time.'; })
     .finally(() => { syncing = null; renderMore(); });
 }
@@ -86,7 +86,7 @@ async function connect(raw) {
   try {
     const d = await readTasks(code);
     link = { code, since: d.today }; store.set('sims', link); simsState = ''; showToday(d); $('code').value = '';
-    award(d.tasks, link.since);
+    award(d.tasks, link.since); Sorter.tasks(d.tasks);
   } catch (e) { simsState = e.message === 'code' ? 'That code isn’t active. Get a new one in Sim Kate.' : 'Sim Kate can’t be reached. Check your internet and try again.'; }
   $('codeGo').disabled = false; renderMore();
 }
@@ -498,7 +498,7 @@ function drawTile(x, { id, s, t }, melt, dots, now) {
 night.addEventListener('change', () => { if (G) { makeStamps(); wake(); } });
 
 /* ---------- journeys and their puzzle maps ---------- */
-const show = id => { for (const s of ['home', 'map', 'calendar', 'game', 'mgame']) $(s).hidden = s !== id; };
+const show = id => { for (const s of ['home', 'map', 'calendar', 'game', 'mgame', 'sgame']) $(s).hidden = s !== id; };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const seeded = seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const paints = {};
@@ -561,17 +561,17 @@ function cover(cv, ji) {
 }
 const doneIn = j => j.levels.filter(l => solved.has(l.name)).length;
 
-/* two games share the home screen; Match is free, so the drops are hidden there */
+/* three games share the home screen; drops are only for Hue, Match shows stars and Sort shows star points */
 function tab(name) {
   show('home');
-  for (const [t, id] of [['sort', 'Sort'], ['match', 'Match']]) {
+  for (const [t, id] of [['hue', 'Hue'], ['sort', 'Sort'], ['match', 'Match']]) {
     $(t + 'Home').hidden = t !== name;
     if (t === name) $('tab' + id).setAttribute('aria-current', 'page'); else $('tab' + id).removeAttribute('aria-current');
   }
-  $('home').classList.toggle('free', name === 'match');
+  $('home').dataset.tab = name;
 }
 function home() {
-  G = null; month = null; tab('sort');
+  G = null; month = null; tab('hue');
   const work = [() => dailyCard()];
   dailyText();
   $('journeys').replaceChildren(...JOURNEYS.map((j, ji) => {
@@ -632,7 +632,7 @@ function countdown() {
   }));
 }
 /* a page left open past midnight moves on to the new day by itself */
-function freshen() { if (!G && !Match.running() && today() !== shownDay) route(); }
+function freshen() { if (!G && !Match.running() && !Sorter.running() && today() !== shownDay) route(); }
 
 function calendar() {
   G = null; shownDay = today(); show('calendar');
@@ -661,7 +661,8 @@ function route() {
   const [id, n] = location.hash.slice(1).split('/'), ji = JOURNEYS.findIndex(j => j.id === id);
   jobs = []; collect();
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
-  clearInterval(ticking); Match.leave();
+  clearInterval(ticking); Match.leave(); Sorter.leave();
+  if (id === 'sort') { G = null; shownDay = today(); if (n) return Sorter.open(+n); tab('sort'); return Sorter.shelves(); }
   if (id === 'match') { G = null; shownDay = today(); if (n) return Match.open(+n); tab('match'); return Match.journey(); }
   if (id === 'daily' && today() >= DAY_ONE) {
     const level = n && daily(Date.parse(n) / 864e5);
@@ -711,7 +712,7 @@ function renderMore() {
   $('countdown').textContent = `${h ? h + ' h ' : ''}${left % 60} min`;
   $('linkForm').hidden = !!link; $('linked').hidden = !link;
   $('today').textContent = doneToday.length ? `Done today: ${doneToday.join(', ')}` : simsState ? '' : 'Nothing crossed off yet today.';
-  $('simsState').textContent = simsState;
+  $('simsState').textContent = simsState; Sorter.renderTask();
   $('pleaOpen').disabled = !pleasLeft();
   $('pleaOpen').textContent = pleasLeft() ? `Plead for ${PLEA} drops` : 'No pleas left today';
 }
