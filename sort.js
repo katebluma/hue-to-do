@@ -35,6 +35,18 @@ const Sorter = (() => {
   const clockText = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const pts = n => `${n} star ${n === 1 ? 'point' : 'points'}`;
 
+  /* wins in a row: every step is an hourglass with more sand and more seconds */
+  const streak = () => store.get('sort.streak', 0), step = () => Math.min(3, streak());
+  const glass = n => `<svg viewBox="0 0 48 56" aria-hidden="true"><g transform="rotate(${[0, 14, 14, 0][n]} 24 28)"><path d="M13 8h22c0 11-7 14-7 20s7 9 7 20H13c0-11 7-14 7-20s-7-9-7-20z" fill="#dfe6ff" stroke="#8c93ea" stroke-width="2"/><path d="${['', 'M19 19h10c-2 4-4 5-5 9-1-4-3-5-5-9zM15 46c1-5 5-6 9-6s8 1 9 6z', 'M16 14h16c-1 7-6 9-8 14-2-5-7-7-8-14zM15 46c1-7 5-9 9-9s8 2 9 9z', 'M15 10h18c0 9-7 12-9 18-2-6-9-9-9-18zM14.500 46c0-9 5-12 9.500-12s9.500 3 9.500 12z'][n]}" fill="#ffb636"/>${n === 3 ? '<path d="M11 9v38M37 9v38" stroke="#6f78dd" stroke-width="3.500"/>' : ''}<path d="M10 7h28M10 49h28" stroke="#6f78dd" stroke-width="6" stroke-linecap="round"/><path d="M11 5.500h20" stroke="#a9b0f7" stroke-width="2" stroke-linecap="round"/></g></svg>`;
+  function steps(n) {
+    const ul = el('ul', 'steps');
+    ul.append(...[1, 2, 3].map(i => {
+      const li = el('li', (n >= i ? 'on' : '') + (Math.min(3, n) === i ? ' now' : ''));
+      li.innerHTML = `<div>${glass(i)}<b>+${BONUS[i]}s</b></div><span>Win ${i}</span>`; return li;
+    }));
+    return ul;
+  }
+
   let M = null, view = { w: 0, h: 0, dpr: 1, u: 1, x: 0, y: 0 }, cv, ctx, ready = false, latest = null;
 
   function setup() {
@@ -51,6 +63,7 @@ const Sorter = (() => {
     $('spause').onclick = () => { if (playing()) $('srest').showModal(); };
     $('sagain').onclick = () => { if (M) sheet(M.n); };
     $('snext').onclick = () => { if (M.n + 1 < SORTS.length) sheet(M.n + 1); else go('sort'); };
+    $('sgoWhy').onclick = () => { const p = $('sgoRule'); p.hidden = !p.hidden; $('sgoWhy').setAttribute('aria-expanded', !p.hidden); };
     $('sresume').onclick = () => $('srest').close();
     $('srestart').onclick = () => { $('srest').close(); const n = M.n; forget(n); if (M.touched) store.set('sort.streak', 0); sheet(n); };
     $('squit').onclick = () => { $('srest').close(); go('sort'); };
@@ -75,6 +88,7 @@ const Sorter = (() => {
   /* ---------- the levels, standing on shelves ---------- */
   function shelves() {
     M = null; setup(); wallet();
+    $('streakLine').hidden = !streak(); $('streakLine').innerHTML = `${glass(step())}<span><b>Win streak ${streak()}</b>Next level starts with +${BONUS[step()]}s</span>`;
     const n = done(), COL = [['#ffe08a', '#ffa53d'], ['#ff9dbb', '#e8426b'], ['#a9e88c', '#35a878'], ['#8fd6ff', '#3f7df0'], ['#cbaaff', '#6f50e2']];
     $('rack').replaceChildren(...SORTS.map((l, i) => {
       const li = el('li'), b = el('button', i < n ? 'past' : i === n ? 'now' : 'shut', i + 1);
@@ -103,12 +117,11 @@ const Sorter = (() => {
     next = n; chosen = new Set(); drawSheet(); if (!$('sgo').open) $('sgo').showModal();
   }
   function drawSheet() {
-    const l = SORTS[next], streak = store.get('sort.streak', 0), news = NEWS[l.isNew], gift = store.get('sort.gift', false), b = bag();
+    const l = SORTS[next], news = NEWS[l.isNew], gift = store.get('sort.gift', false), b = bag();
     $('sgoTitle').textContent = `Level ${next + 1}`; $('sgoHard').textContent = hardName(l); $('sgoHard').hidden = !l.hard;
     $('sgoNews').hidden = !news && next > 0;
     $('sgoNews').replaceChildren(...(news ? [el('b', '', news[0]), el('span', '', news[1])] : [el('b', '', 'Three of a kind'), el('span', '', 'Drag things between shelves. Three the same on one shelf clear away.')]));
-    $('sgoStreak').replaceChildren(...[1, 2, 3].map(i => { const li = el('li', streak >= i ? 'on' : ''); li.append(el('b', '', `+${BONUS[i]} sec`), el('span', '', `${i} ${i === 1 ? 'win' : 'wins'}`)); return li; }));
-    $('sgoStreak').hidden = next === 0 && !streak;
+    $('sgoCount').textContent = streak(); $('sgoSteps').replaceChildren(steps(streak()));
     $('sgoTools').replaceChildren(...START.map(key => {
       const t = el('button', chosen.has(key) ? 'on' : ''), n = b[key];
       t.append(pic(key), el('b', '', chosen.has(key) ? '✓' : n || '+'), el('span', '', TOOLS[key].name));
@@ -137,16 +150,29 @@ const Sorter = (() => {
   }
   function begin(n, saved, extras) {
     const level = SORTS[n], S = saved?.S || E.create(level, Math.floor(Math.random() * 2e9)); latest = n;
-    const time = Math.ceil((S.total * level.pace) / 5) * 5e3, plus = saved ? 0 : BONUS[Math.min(3, store.get('sort.streak', 0))] * 1e3 + (extras.includes('clock') ? 6e4 : 0);
+    const time = Math.ceil((S.total * level.pace) / 5) * 5e3, won = saved ? 0 : BONUS[step()] * 1e3, plus = won + (!saved && extras.includes('clock') ? 6e4 : 0);
     M = { n, level, S, time, left: saved ? saved.left : time + plus, points: saved?.points || 0, shown: saved?.points || 0, combo: saved?.combo || 0, warm: saved?.warm || 0, frozen: saved?.frozen || 0, double: saved ? saved.double : extras.includes('double'),
-      roll: saved?.roll || 0, touched: !!saved, T: 0, things: new Map(), racks: new Map(), pops: [], sparks: [], stars: [], words: [], jobs: [], sel: null, grab: null, cursor: null, idle: 0, over: false, lost: false, melt: 0 };
+      roll: saved?.roll || 0, hold: won, touched: !!saved, T: 0, things: new Map(), racks: new Map(), pops: [], sparks: [], stars: [], words: [], jobs: [], sel: null, grab: null, cursor: null, idle: 0, over: false, lost: false, melt: 0 };
     $('sgame').classList.remove('won'); $('sprize').classList.remove('show'); $('sdone').classList.remove('show'); $('sdone').inert = true;
     $('stitle').textContent = $('sdoneName').textContent = `Level ${n + 1}`; $('snext').textContent = n + 1 < SORTS.length ? 'Next' : 'Levels';
     $('sdouble').hidden = !M.double; $('slive').textContent = `${S.total} matches to clear.`;
     layout(); tools(); hud(true); cancelAnimationFrame(raf); last = 0; raf = requestAnimationFrame(frame);
     if (extras.includes('hammer')) later(900, () => { M.touched = true; play(E.hammer(M.S)); });
-    if (plus) toast(`+${plus / 1000} seconds`, 'to start with');
+    if (plus > won) toast('+60 seconds', 'from extra time');
+    if (won) bonusTime(won);
     save();
+  }
+  /* the hourglass pops up, flies to the clock, and the seconds count up there */
+  async function bonusTime(ms) {
+    const me = M, box = $('sbonus'), fill = took => { if (M === me) { M.hold = ms * (1 - took); hud(); } };
+    if (calm.matches) return fill(1);
+    box.innerHTML = `${glass(step())}<b>+${ms / 1000}s</b><span>Win streak ${streak()}</span>`; box.hidden = false;
+    const g = box.getBoundingClientRect(), t = $('stime').getBoundingClientRect(), dx = t.left + t.width / 2 - g.left - g.width / 2, dy = t.top + t.height / 2 - g.top - g.height / 2;
+    await box.animate([{ transform: 'scale(.3) rotate(-30deg)', opacity: 0 }, { transform: 'scale(1.12) rotate(8deg)', opacity: 1, offset: 0.2 }, { transform: 'none', offset: 0.3 }, { transform: 'none', offset: 0.65, easing: 'cubic-bezier(.6,0,.8,.4)' }, { transform: `translate(${dx}px, ${dy}px) scale(.2)`, opacity: 0.9 }], 1700).finished.catch(() => {});
+    box.hidden = true; if (M !== me) return;
+    buzz([20, 30, 20]); burst(t.left + t.width / 2 - $('sgame').getBoundingClientRect().left, t.top + t.height / 2, ['#ffb636', '#8c93ea', '#ffffff'], 24);
+    $('stime').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }], 600);
+    for (let i = 1; i <= 12; i++) { fill(i / 12); await new Promise(ok => setTimeout(ok, 45)); }
   }
   function save() {
     if (!M || M.over) return;
@@ -303,8 +329,8 @@ const Sorter = (() => {
 
   /* ---------- the numbers at the top ---------- */
   function hud(all) {
-    const left = clockText(M.left);
-    if (all || left !== M.told) { M.told = left; $('stime').textContent = left; $('stime').classList.toggle('few', M.left < 15e3); }
+    const left = clockText(M.left - M.hold);
+    if (all || left !== M.told) { M.told = left; $('stime').textContent = left; $('stime').classList.toggle('few', M.left - M.hold < 15e3); }
     $('spoints').textContent = M.shown; $('sleft').textContent = Math.max(0, M.S.total - M.S.matches);
     $('scombo').textContent = M.combo ? '×' + M.combo : '–';
     const n = E.stars(M.left, M.time); if (all || n !== M.worth) { M.worth = n; $('sworth').innerHTML = starRow(n); $('sworth').setAttribute('aria-label', `${n} of 3 stars if you finish now`); }
@@ -318,7 +344,7 @@ const Sorter = (() => {
       if (M.left <= 0) { M.left = 0; hud(); return lose('time'); }
     }
     $('sgame').classList.toggle('frozen', M.frozen > 0); $('sheat').style.transform = `scaleX(${M.combo ? M.warm : 0})`;
-    if (clockText(M.left) !== M.told) hud();
+    if (clockText(M.left - M.hold) !== M.told) hud();
   }
 
   /* ---------- boosters ---------- */
@@ -410,6 +436,7 @@ const Sorter = (() => {
     const time = M.lost === 'time', key = time ? 'clock' : 'refresh', n = bag()[key], left = M.S.total - M.S.matches;
     $('slostTitle').textContent = time ? 'Time’s up' : 'Out of space';
     $('slostInfo').textContent = `${left} ${left === 1 ? 'match' : 'matches'} left. ${time ? 'Extra time adds 60 seconds.' : 'Refresh deals everything again and makes room.'}`;
+    $('slostStreak').hidden = !streak(); $('slostStreak').textContent = `Stop now and your win streak of ${streak()} ends.`;
     $('slostUse').textContent = n ? `Use ${TOOLS[key].name.toLowerCase()} (${n})` : `Get ${TOOLS[key].name.toLowerCase()}`;
     $('slostUse').onclick = () => {
       if (!bag()[key]) return get(key);
@@ -433,12 +460,15 @@ const Sorter = (() => {
     $('sgame').classList.add('won'); M.melt = M.T; M.lookup = LEVELS[(M.n * 13 + 5) % LEVELS.length]; buzz([25, 70, 25, 70, 45]);
     await wait(calm.matches ? 60 : 900); if (M !== me) return;
     $('sprizeStars').innerHTML = starRow(0); $('sprizeText').innerHTML = `${starSvg}<span>+${total} star points</span>`; $('sprizeMore').textContent = `${M.points} for matches, ${bonus} for ${M.prize} ${M.prize === 1 ? 'star' : 'stars'}. ${clockText(M.left)} left`;
+    $('sprizeStreak').replaceChildren(el('p', '', `Win streak ${streak()}`), steps(streak())); $('sprizeStreak').classList.remove('pop');
     $('sprize').classList.add('show');
     for (const [i, s] of [...$('sprizeStars').querySelectorAll('svg')].entries()) {
       if (i >= M.prize) break; await wait(calm.matches ? 60 : 340); if (M !== me) return;
       s.classList.add('on'); buzz(26); const b = s.getBoundingClientRect(), g = $('sgame').getBoundingClientRect(); burst(b.left - g.left + b.width / 2, b.top - g.top + b.height / 2, ['#ffd35c', '#ffffff', '#ff9d2e'], 26);
     }
-    await wait(380); if (M !== me) return;
+    await wait(300); if (M !== me) return;
+    { $('sprizeStreak').classList.add('pop'); buzz([20, 40, 30]); const b = $('sprizeStreak').querySelector('.now div').getBoundingClientRect(), g = $('sgame').getBoundingClientRect(); burst(b.left - g.left + b.width / 2, b.top - g.top + b.height / 2, ['#ffb636', '#8c93ea', '#ffffff'], 26); }
+    await wait(420); if (M !== me) return;
     $('sdone').inert = false; $('sdone').classList.add('show'); $('snext').focus({ preventScroll: true, focusVisible: false });
   }
 
