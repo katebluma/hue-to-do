@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="dropFill" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffc24a"/><stop offset=".5" stop-color="#ff6b8b"/><stop offset="1" stop-color="#6a5cff"/></linearGradient></svg>
@@ -25,6 +25,7 @@
   <header class="home-head">
     <h1>Hue To Do</h1>
     <button class="purse"></button>
+    <p id="starTotal" role="img"></p>
   </header>
   <nav class="tabs" aria-label="Games"><a id="tabSort" href="#">Sort</a><a id="tabMatch" href="#match">Match</a></nav>
   <div id="sortHome">
@@ -78,15 +79,17 @@
   <label id="mpad" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
   <header class="bar">
     <button id="mback" class="icon" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
-    <h2 id="mtitle"></h2>
+    <div class="heading"><h2 id="mtitle"></h2><p id="mworth" role="img"></p></div>
     <button id="mrestart" class="icon" aria-label="Start again"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.5v4h4"/></svg></button>
   </header>
   <div class="aims"><p><b id="moves"></b> moves</p><ul id="goals"></ul></div>
   <footer class="foot"><button id="mhint" class="pill">Hint</button></footer>
   <p id="mskip" aria-hidden="true">Tap to skip</p>
+  <div id="prize"><p id="prizeStars" aria-hidden="true"></p><p id="prizeText"></p></div>
   <div class="done" id="mdone" inert>
     <button id="mleave" class="icon" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
     <span id="mdoneName"></span>
+    <button id="magain" class="icon" aria-label="Play again"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.5v4h4"/></svg></button>
     <button id="mnext" class="pill dark">Next</button>
   </div>
   <p id="mlive" class="sr" aria-live="polite"></p>
@@ -133,13 +136,13 @@
   </form>
   <button class="pill close">Close</button>
 </dialog>
-<script src="color.js?v=18"></script>
-<script src="levels.js?v=18"></script>
-<script src="dailies.js?v=18"></script>
-<script src="plea.js?v=18"></script>
-<script src="match-engine.js?v=18"></script>
-<script src="match-levels.js?v=18"></script>
-<script src="match.js?v=18"></script>
-<script src="game.js?v=18"></script>
+<script src="color.js?v=19"></script>
+<script src="levels.js?v=19"></script>
+<script src="dailies.js?v=19"></script>
+<script src="plea.js?v=19"></script>
+<script src="match-engine.js?v=19"></script>
+<script src="match-levels.js?v=19"></script>
+<script src="match.js?v=19"></script>
+<script src="game.js?v=19"></script>
 </body>
 </html>

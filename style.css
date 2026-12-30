@@ -156,13 +156,21 @@ h2 { font-size: 20px; font-weight: 600; }
 .tabs { display: flex; width: 100%; max-width: 340px; margin: 0 0 28px; padding: 4px; border-radius: 26px; background: var(--chip); }
 .tabs a { flex: 1; display: grid; place-items: center; min-height: 44px; border-radius: 22px; color: var(--soft); font-weight: 600; font-size: 17px; text-decoration: none; transition: background .25s; }
 .tabs a[aria-current] { background: var(--card); color: var(--ink); }
-.free .purse { visibility: hidden; }
+.free .purse, #home:not(.free) #starTotal { display: none; }
+
+/* stars */
+.stars { display: inline-flex; gap: 2px; }
+.stars svg { width: 1em; height: 1em; stroke: none; fill: var(--line); transition: fill .3s; }
+.stars .on { fill: #f7a823; }
+#starTotal { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px 0 12px; border-radius: 22px; background: var(--chip); font-size: 18px; font-variant-numeric: tabular-nums; }
+#starTotal b { font-weight: 600; }
+#starTotal svg { width: 23px; height: 23px; }
 
 /* Match: the journey */
 #trail { position: relative; width: 340px; max-width: 100%; margin: 0 auto; }
-#trail svg { width: 340px; height: auto; max-width: none; position: absolute; left: 0; top: 0; }
-#trail path { fill: none; stroke-width: 12; stroke-linecap: round; }
-#trail .way { stroke: var(--chip); }
+#trail > svg { width: 100%; height: auto; position: absolute; left: 0; top: 0; }
+#trail > svg path { fill: none; stroke-width: 12; stroke-linecap: round; }
+#trail > svg .way { stroke: var(--chip); }
 #trail li { position: absolute; display: grid; justify-items: center; transform: translate(-50%, -34px); }
 #trail button { position: relative; display: grid; place-items: center; width: 68px; height: 68px; border-radius: 18px; background: linear-gradient(135deg, var(--a), var(--b)); color: #fff; font-size: 27px; font-weight: 700; text-shadow: 0 1px 3px rgba(40,20,10,.35); transition: transform .3s var(--ease); }
 #trail button:active { transform: scale(.94); }
@@ -171,7 +179,8 @@ h2 { font-size: 20px; font-weight: 600; }
 @keyframes beckon { 50% { transform: scale(1.07); opacity: .45; } }
 #trail .shut { background: #d9cfc0; color: #6b6258; text-shadow: none; box-shadow: inset 0 0 0 9px #cabdab; cursor: default; }
 @media (prefers-color-scheme: dark) { #trail .shut { background: #6a5b4e; color: #d8c9b9; box-shadow: inset 0 0 0 9px #5a4b40; } }
-#trail span { margin-top: 13px; padding: 2px 14px; border-radius: 14px; background: var(--ink); color: var(--bg); font-weight: 600; }
+#trail .stars { margin-top: 5px; padding: 3px 8px; border-radius: 14px; background: var(--bg); font-size: 19px; }
+#trail .go { margin-top: 13px; padding: 2px 14px; border-radius: 14px; background: var(--ink); color: var(--bg); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { #trail .now::before { animation: none; } }
 
 /* Match: a level */
@@ -180,6 +189,18 @@ h2 { font-size: 20px; font-weight: 600; }
 #mpad input { position: absolute; top: 0; left: 0; margin: 0; opacity: 0; pointer-events: none; }
 #mboard { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; outline: none; }
 #mgame .done { z-index: 2; }
+.heading { display: grid; justify-items: center; gap: 1px; }
+.heading h2 { line-height: 1.2; }
+#mworth { display: flex; font-size: 19px; }
+#prize { position: absolute; z-index: 2; left: 0; right: 0; top: 34%; display: grid; justify-items: center; gap: 22px; visibility: hidden; pointer-events: none; }
+#prize.show { visibility: visible; }
+#prizeStars .stars { align-items: flex-end; gap: 4px; font-size: clamp(76px, 25vw, 112px); }
+#prizeStars svg { overflow: visible; fill: rgba(40,32,24,.22); stroke: rgba(255,255,255,.75); stroke-width: .9; transition: none; }
+#prizeStars svg:nth-child(2) { margin-bottom: 18px; }
+#prizeStars .on { fill: #ffb92e; stroke: #fff; stroke-width: 1.5; animation: land .55s var(--ease); }
+@keyframes land { 0% { transform: scale(2.3) rotate(-22deg); opacity: 0; } 45% { transform: scale(.88) rotate(4deg); opacity: 1; } 70% { transform: scale(1.07); } }
+#prizeText { max-width: calc(100vw - 32px); padding: 9px 20px; border-radius: 22px; background: var(--card); font-size: 17px; font-weight: 600; text-align: center; }
+@media (prefers-reduced-motion: reduce) { #prizeStars .on { animation: none; } }
 .aims { position: absolute; top: calc(68px + env(safe-area-inset-top)); left: 50%; display: flex; align-items: center; gap: 18px; height: 72px; padding: 0 24px; border-radius: 24px; background: var(--chip); transform: translateX(-50%); transition: opacity .5s; pointer-events: none; white-space: nowrap; }
 .aims p { color: var(--soft); font-size: 14px; line-height: 1.1; text-align: center; min-width: 48px; }
 .aims p b { display: block; color: var(--ink); font-size: 32px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }

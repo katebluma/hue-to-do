@@ -1,6 +1,6 @@
 /* The rules of Match, with no drawing in here. A move is worked out in full at once and
    returned as a list of steps, which match.js then plays back as animation.
-   Tiles: { id, k: colour 0-4, sp: special } or { id, f: 1 or 2 } for a faded tile.
+   Tiles: { id, k: colour 0-4, sp: special } or { id, f: 1 to 3 } for a faded tile.
    Specials: h / v stripe, b burst, f flyer (butterfly), p hue tile (has no colour). */
 const MatchEngine = (() => {
   const FLIGHT = 640;
@@ -9,16 +9,20 @@ const MatchEngine = (() => {
   const free = t => t && !t.f; // can be moved and matched
   const colour = t => (free(t) && t.sp !== 'p' ? t.k : -1);
 
-  /* map letters: . no slot, o open, g glaze, 1 faded, 2 double faded */
+  /* map letters: . no slot, o open, g glaze, 1-3 faded with that many layers, b faded on top of glaze */
+  function aims(level) {
+    const count = l => [...level.map.join('')].filter(c => l.includes(c)).length, out = {};
+    if (count('gb')) out.glaze = count('gb');
+    if (count('123b')) out.faded = count('123b');
+    return Object.assign(out, level.collect);
+  }
+  /* 1 star for finishing, more for finishing with moves to spare */
+  const stars = (level, left) => 1 + level.stars.filter(n => left >= n).length;
   function create(level, seed) {
     const map = level.map.join(''), rows = level.map.length, cols = level.map[0].length;
-    const S = { rows, cols, colors: level.colors, moves: level.moves, rng: (seed % 2147483646) + 1, nid: 1, goals: {},
-      hole: [...map].map(c => c === '.'), glaze: [...map].map(c => +(c === 'g')), at: [...map].map(() => null) };
-    [...map].forEach((c, i) => { if (c === '1' || c === '2') S.at[i] = { id: S.nid++, f: +c }; });
-    const count = l => [...map].filter(c => l.includes(c)).length;
-    if (count('g')) S.goals.glaze = count('g');
-    if (count('12')) S.goals.faded = count('12');
-    Object.assign(S.goals, level.collect);
+    const S = { rows, cols, colors: level.colors, moves: level.moves, rng: (seed % 2147483646) + 1, nid: 1, goals: aims(level),
+      hole: [...map].map(c => c === '.'), glaze: [...map].map(c => +(c === 'g' || c === 'b')), at: [...map].map(() => null) };
+    [...map].forEach((c, i) => { if ('123b'.includes(c)) S.at[i] = { id: S.nid++, f: +c || 1 }; });
     do {
       map.split('').forEach((c, i) => {
         if (c !== 'o' && c !== 'g') return;
@@ -301,6 +305,6 @@ const MatchEngine = (() => {
       return { a, b, score: (was - total(s)) * 4 + w.faded.length * 3 + w.made.reduce((n, m) => n + worth[m.tile.sp], 0) + w.gone.length * 0.3 - spent };
     }).sort((x, y) => y.score - x.score);
   }
-  return { create, move, moves, can, groups, finale, rate, won, copy, near };
+  return { create, aims, stars, move, moves, can, groups, finale, rate, won, copy, near };
 })();
 if (typeof module !== 'undefined') module.exports = MatchEngine;

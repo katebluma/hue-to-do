@@ -49,7 +49,8 @@ const Match = (() => {
     if (f) { // colour drained out
       const dark = night.matches;
       box(x, 42, 10, dark ? '#8d8072' : '#d9cfc0');
-      if (f === 2) { box(x, 38, 8.5, dark ? '#655a4f' : '#b9ab98'); box(x, 24, 6, dark ? '#8d8072' : '#d9cfc0'); } else box(x, 24, 6, dark ? '#a39687' : '#e9e1d5');
+      if (f === 3) { box(x, 38, 8.5, dark ? '#4a4038' : '#93836f'); box(x, 30, 7, dark ? '#8d8072' : '#d9cfc0'); box(x, 22, 5.5, dark ? '#4a4038' : '#93836f'); box(x, 12, 3.5, dark ? '#8d8072' : '#d9cfc0'); }
+      else if (f === 2) { box(x, 38, 8.5, dark ? '#655a4f' : '#b9ab98'); box(x, 24, 6, dark ? '#8d8072' : '#d9cfc0'); } else box(x, 24, 6, dark ? '#a39687' : '#e9e1d5');
     } else if (sp === 'g') { box(x, 46, 13, '#fff'); box(x, 43.5, 12, slope(x, '#ffc2dc', '#b9a8ff')); }
     else if (sp === 'p') {
       [['#ffc23d', -1, -1], ['#ff5a80', 1, -1], ['#2fcabf', -1, 1], ['#6a5cff', 1, 1]].forEach(([c, a, b]) => halo(x, a * 13, b * 13, 20, c, 0.8));
@@ -102,7 +103,12 @@ const Match = (() => {
   /* ---------- state ---------- */
   let M = null, view = { w: 0, h: 0, dpr: 1, cell: 48, x: 0, y: 0 }, cv, ctx, ready = false;
   const solvedTo = () => store.get('match.done', 0); // how many levels are finished, in order
-  const home = () => location.hash === '#match' || !location.hash;
+  /* best stars per level. A level finished before there were stars counts as 1. */
+  const starsOf = i => store.get('match.stars', [])[i] || (i < solvedTo() ? 1 : 0);
+  const starRow = (n, cls = '') => `<span class="stars ${cls}" aria-hidden="true">${[0, 1, 2].map(i => `<svg viewBox="0 0 24 24" class="${i < n ? 'on' : ''}"><path d="M12 2.6c.7 0 1.200.4 1.500 1l2.200 4.600 5 .7c1.400.2 2 1.900.9 2.900l-3.600 3.500.9 5c.2 1.400-1.200 2.400-2.400 1.700L12 19.600l-4.500 2.400c-1.200.7-2.600-.3-2.400-1.700l.9-5-3.600-3.500c-1-1-.5-2.700.9-2.900l5-.7 2.200-4.600c.3-.6.8-1 1.500-1z"/></svg>`).join('')}</span>`;
+  /* replaying an old level does not lose the board of the level you are on */
+  const slot = n => (n < solvedTo() ? 'match.again' : 'match.board');
+  let latest = null; // the level just played, so the journey opens there
 
   function setup() {
     if (ready) return; ready = true;
@@ -116,6 +122,7 @@ const Match = (() => {
     cv.addEventListener('keydown', keys);
     $('mback').onclick = $('mleave').onclick = () => go('match');
     $('mrestart').onclick = () => { if (M && !M.over) begin(M.n); };
+    $('magain').onclick = () => { if (M) begin(M.n); };
     $('mhint').onclick = () => { if (idle()) showHint(); };
     $('mnext').onclick = () => go(M.n + 1 < MATCHES.length ? `match/${M.n + 2}` : 'match');
     let again = false;
@@ -126,21 +133,28 @@ const Match = (() => {
   /* ---------- the journey ---------- */
   function journey() {
     M = null; setup();
-    const done = solvedTo(), W = 340, gap = 124, X = i => W / 2 + Math.sin(i * 1.25) * 98, Y = i => 58 + i * gap, H = Y(MATCHES.length - 1) + 78;
+    const done = solvedTo(), W = Math.min(340, $('matchHome').clientWidth), gap = 124, X = i => W / 2 + Math.sin(i * 1.25) * (W / 2 - 72), Y = i => 58 + i * gap, H = Y(MATCHES.length - 1) + 78;
     const way = to => { let d = `M${X(0)} ${Y(0)}`; for (let i = 1; i <= to; i++) d += `C${X(i - 1)} ${Y(i - 1) + gap / 2} ${X(i)} ${Y(i) - gap / 2} ${X(i)} ${Y(i)}`; return d; };
     const last = MATCHES.length - 1;
     $('trail').style.height = H + 'px';
     $('trail').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><defs><linearGradient id="wayFill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffc24a"/><stop offset=".5" stop-color="#ff6b8b"/><stop offset="1" stop-color="#6a5cff"/></linearGradient></defs><path class="way" d="${way(last)}"/><path class="gone" stroke="url(#wayFill)" d="${way(Math.min(done, last))}"/></svg>`;
     const list = el('ol');
     MATCHES.forEach((l, i) => {
-      const li = el('li'), b = el('button', i < done ? 'done' : i === done ? 'now' : 'shut', i + 1), h = HUES[i % 5];
+      const li = el('li'), b = el('button', i < done ? 'past' : i === done ? 'now' : 'shut', i + 1), h = HUES[i % 5];
       li.style.left = X(i) + 'px'; li.style.top = Y(i) + 'px'; b.style.setProperty('--a', h.a); b.style.setProperty('--b', h.b);
-      b.setAttribute('aria-label', `Level ${i + 1}${i < done ? ', finished' : i > done ? ', locked' : ''}`);
+      b.setAttribute('aria-label', `Level ${i + 1}${i < done ? `, finished, ${starsOf(i)} of 3 stars` : i > done ? ', locked' : ''}`);
       b.disabled = i > done; b.onclick = () => go(`match/${i + 1}`); li.append(b);
-      if (i === done) li.append(el('span', '', store.get('match.board', null)?.n === i ? 'Continue' : 'Play'));
+      if (i < done) b.insertAdjacentHTML('afterend', starRow(starsOf(i)));
+      if (i === done) li.append(el('span', 'go', store.get('match.board', null)?.n === i ? 'Continue' : 'Play'));
       list.append(li);
     });
     $('trail').append(list);
+    const total = MATCHES.reduce((sum, l, i) => sum + starsOf(i), 0);
+    $('starTotal').innerHTML = starRow(3).replace(/<svg.*?<\/svg>/s, '').replace(/<svg.*?<\/svg>/s, '') + `<b>${total}</b>`;
+    $('starTotal').setAttribute('aria-label', `${total} of ${MATCHES.length * 3} stars`);
+    const to = latest === null || latest === done - 1 ? Math.min(done, last) : latest; latest = null;
+    list.children[to].scrollIntoView({ block: 'center' });
+    if (to < 3) scrollTo(0, 0);
   }
 
   function open(n) {
@@ -148,19 +162,20 @@ const Match = (() => {
     const i = n - 1;
     if (!MATCHES[i] || i > solvedTo()) return location.replace('#match');
     show('mgame');
-    const saved = store.get('match.board', null);
+    const saved = store.get(slot(i), null);
     begin(i, saved?.n === i && saved.map === MATCHES[i].map.join() && saved.S?.moves > 0 ? saved.S : null);
   }
-  const save = () => store.set('match.board', { n: M.n, map: M.level.map.join(), S: M.S });
+  const save = () => store.set(M.slot, { n: M.n, map: M.level.map.join(), S: M.S });
 
   function begin(n, saved) {
     const level = MATCHES[n], S = saved || E.create(level, Math.floor(Math.random() * 2e9));
-    M = { n, level, S, T: 0, speed: 1, tiles: new Map(), glaze: [...S.glaze], jobs: [], sparks: [], fx: [], tokens: [], words: [], quake: 0,
+    latest = n;
+    M = { n, level, S, slot: slot(n), prize: 0, T: 0, speed: 1, tiles: new Map(), glaze: [...S.glaze], jobs: [], sparks: [], fx: [], tokens: [], words: [], quake: 0,
       busy: true, over: false, lost: false, sel: null, cursor: null, press: null, hint: null, hintJob: 0, base: null, melt: 0, left: { ...S.goals }, moves: S.moves };
-    $('mgame').classList.remove('won', 'skippable'); $('mdone').classList.remove('show'); $('mdone').inert = true;
+    $('prize').classList.remove('show'); $('mgame').classList.remove('won', 'skippable'); $('mdone').classList.remove('show'); $('mdone').inert = true;
     $('mtitle').textContent = $('mdoneName').textContent = `Level ${n + 1}`;
     $('mnext').textContent = n + 1 < MATCHES.length ? 'Next' : 'Journey';
-    layout(); chips();
+    layout(); chips(); worth();
     S.at.forEach((t, i) => {
       if (!t) return;
       const [r, c] = rc(i), v = add(t, c, r);
@@ -195,6 +210,14 @@ const Match = (() => {
       art(x, k, key === 'glaze' ? 'g' : null, key === 'faded' ? 1 : 0);
       li.id = 'goal-' + key; li.append(c, el('b', '', n)); count(li, key, n); return li;
     }));
+  }
+  /* the stars you would get by finishing now */
+  function worth() {
+    const n = E.stars(M.level, M.moves); if (n === M.worth) return;
+    const first = M.worth === undefined; M.worth = n;
+    if (first) $('mworth').innerHTML = starRow(n);
+    else [...$('mworth').querySelectorAll('svg')].forEach((s, i) => s.classList.toggle('on', i < n));
+    $('mworth').setAttribute('aria-label', `${n} of 3 stars if you finish now`);
   }
   function count(li, key, n) {
     li.classList.toggle('met', n <= 0); li.lastElementChild.textContent = n > 0 ? n : '✓';
@@ -354,9 +377,12 @@ const Match = (() => {
     const steps = E.move(S, a, b);
     if (!steps) return refuse(a, b);
     M.busy = true; M.moves = S.moves; $('moves').textContent = S.moves; $('moves').parentElement.classList.toggle('few', S.moves <= 3);
-    const win = E.won(S), lost = !win && S.moves <= 0;
-    if (win) { store.set('match.done', Math.max(solvedTo(), M.n + 1)); store.set('match.board', null); }
-    else if (lost) store.set('match.board', null); else save();
+    const win = E.won(S), lost = !win && S.moves <= 0; worth();
+    if (win) {
+      M.prize = E.stars(M.level, S.moves); M.spare = S.moves;
+      const all = Array.from({ length: Math.max(solvedTo(), M.n + 1) }, (_, i) => starsOf(i)); all[M.n] = Math.max(all[M.n], M.prize);
+      store.set('match.stars', all); store.set('match.done', all.length); store.set(M.slot, null);
+    } else if (lost) store.set(M.slot, null); else save();
     if (win || lost) M.over = true;
     await playback(steps); if (M !== me) return;
     if (win || lost) { await wait(M.tokens.length ? 620 : 120); if (M !== me) return; }
@@ -370,22 +396,40 @@ const Match = (() => {
   function lose() {
     M.lost = true; buzz([40, 60, 40]);
     $('lostInfo').textContent = 'You were close. A new board is waiting.';
-    const total = Object.values(M.level.collect || {}).reduce((a, b) => a + b, 0) + [...M.level.map.join('')].filter(c => 'g12'.includes(c)).length;
+    const total = Object.values(E.aims(M.level)).reduce((a, b) => a + b, 0);
     const left = Object.values(M.S.goals).reduce((a, b) => a + b, 0);
     if (left / total > 0.3) $('lostInfo').textContent = 'Try making more special tiles. They clear the most.';
     $('lost').showModal();
   }
   async function finish() {
     const me = M;
-    $('mgame').classList.add('won', 'skippable'); $('mlive').textContent = `Level ${M.n + 1} finished.`;
+    $('mgame').classList.add('won', 'skippable'); $('mlive').textContent = `Level ${M.n + 1} finished, ${M.prize} of 3 stars.`;
     praise('Beautiful!'); buzz([25, 70, 25, 70, 45]); M.skip = true;
     await wait(900); if (M !== me) return;
     M.speed = Math.max(M.speed, 1.35);
     await playback(E.finale(M.S)); if (M !== me) return;
     M.speed = 1; M.skip = false; $('mgame').classList.remove('skippable'); await wait(250); if (M !== me) return;
     M.melt = M.T; M.lookup = LEVELS.find(l => l.name === M.level.end) || LEVELS[0]; buzz(20);
-    await wait(calm.matches ? 60 : 1500); if (M !== me) return;
+    await wait(calm.matches ? 60 : 1250); if (M !== me) return;
+    await award(); if (M !== me) return;
     $('mdone').inert = false; $('mdone').classList.add('show'); $('mnext').focus({ preventScroll: true, focusVisible: false });
+  }
+
+  /* the stars land one by one over the gradient */
+  async function award() {
+    const me = M, { prize, spare } = M, next = M.level.stars[prize - 1], moves = n => `${n} ${n === 1 ? 'move' : 'moves'}`;
+    $('prizeStars').innerHTML = starRow(0);
+    $('prizeText').textContent = prize === 3 ? `${moves(spare)} left` : `${spare ? moves(spare) : 'No moves'} left. ${next} gets you ${prize + 1} stars`;
+    $('prize').classList.add('show');
+    const list = [...$('prizeStars').querySelectorAll('svg')];
+    for (let i = 0; i < prize; i++) {
+      await wait(calm.matches ? 60 : i ? 330 : 420); if (M !== me) return;
+      list[i].classList.add('on'); buzz(i === 2 ? [30, 40, 60] : 26);
+      if (calm.matches) continue;
+      const b = list[i].getBoundingClientRect(), g = $('mgame').getBoundingClientRect();
+      for (let j = 0; j < (i === 2 ? 34 : 18); j++) { const a = Math.random() * 6.3, v = 110 + Math.random() * 250; M.sparks.push({ x: b.left - g.left + b.width / 2, y: b.top - g.top + b.height / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, r: a, vr: Math.random() * 14 - 7, s: 6 + Math.random() * 8, c: ['#ffd35c', '#ffffff', '#ff9d2e'][j % 3], t: 0, life: 0.6 + Math.random() * 0.5 }); }
+    }
+    await wait(calm.matches ? 60 : 380);
   }
 
   /* ---------- hints ---------- */
@@ -511,18 +555,18 @@ const Match = (() => {
     }
     M.fx = M.fx.filter(f => M.T < f.at + f.dur);
     for (const f of M.fx) if (M.T >= f.at) paintFx(f, (M.T - f.at) / f.dur, u);
-    M.sparks = M.sparks.filter(p => (p.t += dt) < p.life);
-    for (const p of M.sparks) {
-      p.vy += 520 * u * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
-      const s = p.s * (1 - (p.t / p.life) ** 2);
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.beginPath(); ctx.roundRect(-s / 2, -s * 0.36, s, s * 0.72, s * 0.2); ctx.fill(); ctx.restore();
-    }
     M.tokens = M.tokens.filter(k => {
       const p = (M.T - k.at) / k.dur; if (p >= 1) { score(k.key); return false; }
       const q = p * p * (3 - 2 * p), bend = Math.sin(q * Math.PI) * 46 * k.side;
       stamp(ctx, sprite(k.k, k.sp, k.f), k.x + (k.tx - k.x) * q + bend, k.y + (k.ty - k.y) * q, 0.8 - 0.3 * q); return true;
     });
     if (melt) meltAway(melt);
+    M.sparks = M.sparks.filter(p => (p.t += dt) < p.life);
+    for (const p of M.sparks) {
+      p.vy += 520 * u * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+      const s = p.s * (1 - (p.t / p.life) ** 2);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.beginPath(); ctx.roundRect(-s / 2, -s * 0.36, s, s * 0.72, s * 0.2); ctx.fill(); ctx.restore();
+    }
     M.words = M.words.filter(w => M.T < w.at + 1000);
     for (const w of M.words) word(w.text, (M.T - w.at) / 1000);
   }

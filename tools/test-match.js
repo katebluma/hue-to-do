@@ -40,8 +40,16 @@ function play(L, seed, skill) {
   if (win) follow(V, E.finale(S), S);
   return { win, left, longest, mixes };
 }
+const JOURNEYS = new Function(require('fs').readFileSync(require('path').join(__dirname, '../levels.js'), 'utf8') + ';return JOURNEYS')();
+const names = new Set(JOURNEYS.flatMap(j => j.levels.map(l => l.name)));
 LEVELS.forEach((L, n) => {
   if (only && only !== n + 1) return;
+  const bad = m => { console.error(`Level ${n + 1}: ${m}`); process.exit(1); };
+  if (L.map.some(r => r.length !== L.map[0].length || /[^.og123b]/.test(r))) bad('uneven map or unknown letter');
+  if (!names.has(L.end)) bad('no gradient called ' + L.end);
+  if (Object.keys(L.collect || {}).some(k => !L.colors.includes(+k))) bad('collects a colour it does not have');
+  if (!(L.stars.length === 2 && 0 < L.stars[0] && L.stars[0] < L.stars[1] && L.stars[1] < L.moves)) bad('strange star limits');
+  if (LEVELS.findIndex(o => o.end === L.end) !== n) bad('gradient used twice');
   const t = Date.now(), out = [0.2, 0.5, 0.9].map(skill => {
     const r = Array.from({ length: games }, (_, i) => play(L, 1 + i * 7919 + n * 31, skill)), w = r.filter(x => x.win);
     return `${Math.round((100 * w.length) / games)}% (${(w.reduce((a, x) => a + x.left, 0) / (w.length || 1)).toFixed(1)} left)`;
